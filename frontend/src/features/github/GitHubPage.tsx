@@ -491,14 +491,14 @@ export function GitHubPage() {
                 </div>
               ) : repos.length === 0 ? (
                 <EmptyState
-                  icon={FolderGit2}
+                  icon={<FolderGit2 className="w-6 h-6" />}
                   title="No repositories found"
                   description={
                     search || visibility !== 'all' || language
                       ? 'No repositories match your active search or filter criteria.'
                       : 'No repositories are currently accessible for this GitHub connection.'
                   }
-                  actionLabel={search || visibility !== 'all' || language ? 'Clear Filters' : undefined}
+                  actionText={search || visibility !== 'all' || language ? 'Clear Filters' : undefined}
                   onAction={
                     search || visibility !== 'all' || language
                       ? () => {
