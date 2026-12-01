@@ -1,9 +1,10 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSpinner } from './LoadingSpinner';
+import { isOnboardingCompleted } from '../../features/onboarding/onboardingUtils';
 
-export function ProtectedRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+export function ProtectedRoute({ requireOnboarding = true }: { requireOnboarding?: boolean }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -17,6 +18,9 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace />;
   }
 
+  if (requireOnboarding && !isOnboardingCompleted(user)) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
   return <Outlet />;
 }
-

@@ -17,6 +17,12 @@ public record CreateProjectRequest(
         @Size(max = 500, message = "Tech stack cannot exceed 500 characters")
         String techStack,
 
-        ProjectStatus status
-) {}
+        ProjectStatus status,
+
+        Long githubRepoId
+) {
+    public CreateProjectRequest(String name, String description, String repositoryUrl, String techStack, ProjectStatus status) {
+        this(name, description, repositoryUrl, techStack, status, null);
+    }
+}
 

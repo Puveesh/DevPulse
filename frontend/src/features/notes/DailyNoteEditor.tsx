@@ -29,6 +29,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { formatDate } from '../../lib/utils';
+import { isValidUrl, normalizeUrl } from '../../lib/url';
 import type { Task, WorkSession } from '../../types';
 
 export interface MentionItem {
@@ -437,11 +438,16 @@ export function DailyNoteEditor({
     const previousUrl = editor.getAttributes('link').href;
     const url = window.prompt('Enter link URL:', previousUrl);
     if (url === null) return;
-    if (url === '') {
+    const trimmed = url.trim();
+    if (trimmed === '') {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       return;
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    if (!isValidUrl(trimmed)) {
+      window.alert('Please enter a valid URL (e.g. https://example.com).');
+      return;
+    }
+    editor.chain().focus().extendMarkRange('link').setLink({ href: normalizeUrl(trimmed) }).run();
   };
 
   const tasksGroup = suggestionState?.items.filter((i) => i.type === 'task') || [];

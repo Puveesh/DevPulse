@@ -22,11 +22,11 @@ public record UpdateProfileRequest(
 
         String technologies,
 
-        @Pattern(regexp = "^(https?:\\/\\/)?([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(\\/.*)?$|^$", message = "Invalid GitHub URL format")
+        @Pattern(regexp = "^(https?:\\/\\/)?([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(:[0-9]{1,5})?([\\/?#].*)?$|^$", message = "Invalid GitHub URL format")
         @Size(max = 500, message = "GitHub URL cannot exceed 500 characters")
         String githubUrl,
 
-        @Pattern(regexp = "^(https?:\\/\\/)?([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(\\/.*)?$|^$", message = "Invalid Portfolio URL format")
+        @Pattern(regexp = "^(https?:\\/\\/)?([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(:[0-9]{1,5})?([\\/?#].*)?$|^$", message = "Invalid Portfolio URL format")
         @Size(max = 500, message = "Portfolio URL cannot exceed 500 characters")
         String portfolioUrl,
 

@@ -44,6 +44,12 @@ app:
       client-secret: ${GOOGLE_CLIENT_SECRET:}
       redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8081/api/v1/auth/google/callback}
       web-callback-uri: ${WEB_CALLBACK_URI:http://localhost:5173/dashboard}
+    github:
+      client-id: ${GITHUB_CLIENT_ID:}
+      client-secret: ${GITHUB_CLIENT_SECRET:}
+      redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8081/api/v1/github/callback}
+      encryption-key: ${GITHUB_TOKEN_ENCRYPTION_KEY:}
+      frontend-base-url: ${GITHUB_FRONTEND_BASE_URL:}
 
 # OpenAPI & Swagger
 springdoc:

@@ -17,13 +17,19 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
     Optional<Project> findByIdAndUserId(UUID id, UUID userId);
 
+    Optional<Project> findByUserIdAndGithubRepoId(UUID userId, Long githubRepoId);
+
+    boolean existsByUserIdAndGithubRepoId(UUID userId, Long githubRepoId);
+
+    boolean existsByUserIdAndGithubRepoIdAndIdNot(UUID userId, Long githubRepoId, UUID id);
+
     List<Project> findByUserIdOrderByUpdatedAtDesc(UUID userId);
 
     Page<Project> findByUserId(UUID userId, Pageable pageable);
 
     Page<Project> findByUserIdAndStatus(UUID userId, ProjectStatus status, Pageable pageable);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM Project p WHERE p.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);
 

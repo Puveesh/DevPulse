@@ -1,5 +1,7 @@
 package com.devpulse.common;
 
+import com.devpulse.github.GitHubRateLimitException;
+import com.devpulse.github.GitHubTokenRevokedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,6 +126,30 @@ public class GlobalExceptionHandler {
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
+    @ExceptionHandler(GitHubTokenRevokedException.class)
+    public ResponseEntity<ErrorResponse> handleGitHubTokenRevokedException(
+            GitHubTokenRevokedException ex, HttpServletRequest request) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.FAILED_DEPENDENCY.value(),
+                HttpStatus.FAILED_DEPENDENCY.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.FAILED_DEPENDENCY).body(errorResponse);
+    }
+
+    @ExceptionHandler(GitHubRateLimitException.class)
+    public ResponseEntity<ErrorResponse> handleGitHubRateLimitException(
+            GitHubRateLimitException ex, HttpServletRequest request) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(errorResponse);
     }
 
     @ExceptionHandler(Exception.class)

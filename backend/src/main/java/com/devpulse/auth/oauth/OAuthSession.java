@@ -39,6 +39,12 @@ public class OAuthSession extends BaseEntity {
     @Column(name = "status", nullable = false, length = 50)
     private String status = "PENDING"; // "PENDING", "COMPLETED", "EXPIRED"
 
+    @Column(name = "provider", nullable = false, length = 30)
+    private String provider = "google";
+
+    @Column(name = "return_to", length = 255)
+    private String returnTo;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -114,6 +120,22 @@ public class OAuthSession extends BaseEntity {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getProvider() {
+        return provider;
+    }
+
+    public void setProvider(String provider) {
+        this.provider = provider;
+    }
+
+    public String getReturnTo() {
+        return returnTo;
+    }
+
+    public void setReturnTo(String returnTo) {
+        this.returnTo = returnTo;
     }
 
     public Instant getExpiresAt() {

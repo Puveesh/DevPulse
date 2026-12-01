@@ -5,6 +5,8 @@ import com.devpulse.auth.oauth.UserAuthIdentity;
 import com.devpulse.auth.oauth.UserAuthIdentityRepository;
 import com.devpulse.common.BadRequestException;
 import com.devpulse.common.ResourceNotFoundException;
+import com.devpulse.github.GitHubConnectionRepository;
+import com.devpulse.github.GitHubRepositoryService;
 import com.devpulse.project.ProjectRepository;
 import com.devpulse.task.TaskRepository;
 import com.devpulse.user.dto.DeleteAccountRequest;
@@ -44,6 +46,9 @@ public class UserService {
     private final DailyNoteRepository dailyNoteRepository;
     private final AttachmentMetadataRepository attachmentMetadataRepository;
     private final UserAuthIdentityRepository identityRepository;
+    private final com.devpulse.auth.oauth.OAuthSessionRepository oAuthSessionRepository;
+    private final GitHubConnectionRepository gitHubConnectionRepository;
+    private final GitHubRepositoryService gitHubRepositoryService;
 
     public UserService(
             UserRepository userRepository,
@@ -54,7 +59,10 @@ public class UserService {
             SessionPauseIntervalRepository sessionPauseIntervalRepository,
             DailyNoteRepository dailyNoteRepository,
             AttachmentMetadataRepository attachmentMetadataRepository,
-            UserAuthIdentityRepository identityRepository) {
+            UserAuthIdentityRepository identityRepository,
+            com.devpulse.auth.oauth.OAuthSessionRepository oAuthSessionRepository,
+            GitHubConnectionRepository gitHubConnectionRepository,
+            GitHubRepositoryService gitHubRepositoryService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.projectRepository = projectRepository;
@@ -64,6 +72,9 @@ public class UserService {
         this.dailyNoteRepository = dailyNoteRepository;
         this.attachmentMetadataRepository = attachmentMetadataRepository;
         this.identityRepository = identityRepository;
+        this.oAuthSessionRepository = oAuthSessionRepository;
+        this.gitHubConnectionRepository = gitHubConnectionRepository;
+        this.gitHubRepositoryService = gitHubRepositoryService;
     }
 
     @Transactional(readOnly = true)
@@ -179,43 +190,52 @@ public class UserService {
     public void deleteAccount(UUID userId, DeleteAccountRequest request) {
         User user = findUserById(userId);
 
-        if (user.hasPassword()) {
-            if (request.password() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-                throw new BadRequestException("Incorrect account password. Deletion aborted.");
-            }
+        if (request == null || request.confirmation() == null ||
+                (!"DELETE".equalsIgnoreCase(request.confirmation().trim()) &&
+                 !"DELETE MY ACCOUNT".equalsIgnoreCase(request.confirmation().trim()))) {
+            throw new BadRequestException("Confirmation text must match 'DELETE'.");
         }
 
-        if (request.confirmation() == null || !"DELETE MY ACCOUNT".equals(request.confirmation().trim())) {
-            throw new BadRequestException("Confirmation text must exactly match 'DELETE MY ACCOUNT'.");
-        }
-
-        // 1. Delete linked identities
+        // 1. Delete linked identities & GitHub connection
         identityRepository.deleteByUserId(userId);
+        gitHubConnectionRepository.deleteByUserId(userId);
+        gitHubRepositoryService.evictCache(userId);
 
-        // 2. Delete session pause intervals for all user sessions
+        // 2. Delete OAuth sessions for this user
+        oAuthSessionRepository.deleteByUserId(userId);
+
+        // 3. Delete session pause intervals for all user sessions
+        sessionPauseIntervalRepository.deleteByUserId(userId);
         List<WorkSession> userSessions = workSessionRepository.findByUserIdOrderByStartedAtDesc(userId, Pageable.unpaged()).getContent();
         if (!userSessions.isEmpty()) {
             List<UUID> sessionIds = userSessions.stream().map(WorkSession::getId).toList();
             sessionPauseIntervalRepository.deleteBySessionIdIn(sessionIds);
         }
 
-        // 3. Delete daily notes
+        // 4. Delete daily notes
         dailyNoteRepository.deleteByUserId(userId);
 
-        // 4. Delete attachments metadata
+        // 5. Delete attachments metadata
         attachmentMetadataRepository.deleteByUserId(userId);
 
-        // 5. Delete work sessions
+        // 6. Delete work sessions
         workSessionRepository.deleteByUserId(userId);
 
-        // 6. Delete tasks
+        // 7. Delete tasks
         taskRepository.deleteByUserId(userId);
 
-        // 7. Delete projects
+        // 8. Delete projects
         projectRepository.deleteByUserId(userId);
 
-        // 8. Delete user
+        // 9. Delete user
         userRepository.delete(user);
+        userRepository.flush();
+
+        // 10. Fallback check: if user still exists in database, force direct query deletion
+        if (userRepository.existsById(userId)) {
+            userRepository.deleteByUserId(userId);
+            userRepository.flush();
+        }
     }
 
     private UserResponse toUserResponse(User user) {

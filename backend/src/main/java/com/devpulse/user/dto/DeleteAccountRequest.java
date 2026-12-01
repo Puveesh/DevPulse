@@ -1,11 +1,10 @@
 package com.devpulse.user.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record DeleteAccountRequest(
-        @NotBlank(message = "Password is required for account deletion")
-        String password,
-
         @NotBlank(message = "Confirmation text is required")
         String confirmation
 ) {

@@ -15,7 +15,7 @@ interface AuthContextType {
   updatePreferences: (payload: UpdatePreferencesPayload) => Promise<User>;
   uploadAvatar: (dataUrlOrFile: string | File) => Promise<User>;
   removeAvatar: () => Promise<User>;
-  deleteAccount: (payload: { password: string; confirmation: string }) => Promise<void>;
+  deleteAccount: (payload: { confirmation: string }) => Promise<void>;
   getGoogleLinkStatus: () => Promise<GoogleLinkStatus>;
   unlinkGoogle: () => Promise<void>;
   changePassword: (payload: { currentPassword: string; newPassword: string; confirmPassword: string }) => Promise<void>;
@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await apiClient.get<ApiResponse<User>>('/auth/me');
       if (res.data?.success && res.data.data) {
         setUser(res.data.data);
+        setToken(getAuthToken());
       } else {
         setUser(null);
         setAuthToken(null);
@@ -63,6 +64,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshProfile();
   }, [refreshProfile]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleUnauthorized = () => {
+      setUser(null);
+      setToken(null);
+      setAuthToken(null);
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'devpulse_token') {
+        if (!e.newValue) {
+          setUser(null);
+          setToken(null);
+        } else if (e.newValue !== token) {
+          setToken(e.newValue);
+          refreshProfile();
+        }
+      }
+    };
+
+    window.addEventListener('devpulse:auth-unauthorized', handleUnauthorized);
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('devpulse:auth-unauthorized', handleUnauthorized);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [token, refreshProfile]);
 
   useEffect(() => {
     if (!user) return;
@@ -175,15 +206,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const deleteAccount = async (payload: { password: string; confirmation: string }) => {
+  const deleteAccount = async (payload: { confirmation: string }) => {
+    const confirmationValue = payload.confirmation.trim().toUpperCase();
     try {
-      await apiClient.delete('/users/account', { data: payload });
-    } catch (err) {
-      throw new Error(extractErrorMessage(err));
-    } finally {
+      await apiClient.delete('/users/account', {
+        data: {
+          confirmation: confirmationValue,
+        },
+        params: { confirmation: confirmationValue },
+        headers: { 'X-Confirmation': confirmationValue },
+      });
+
+      // ONLY clear credentials and user state after verified server deletion
       setAuthToken(null);
       setToken(null);
       setUser(null);
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
     }
   };
 

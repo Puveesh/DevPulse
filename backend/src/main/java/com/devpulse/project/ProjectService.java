@@ -1,6 +1,9 @@
 package com.devpulse.project;
 
+import com.devpulse.common.ConflictException;
 import com.devpulse.common.ResourceNotFoundException;
+import com.devpulse.github.GitHubApiClient.GitHubApiRepo;
+import com.devpulse.github.GitHubRepositoryService;
 import com.devpulse.project.dto.CreateProjectRequest;
 import com.devpulse.project.dto.ProjectResponse;
 import com.devpulse.project.dto.UpdateProjectRequest;
@@ -11,20 +14,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final WorkSessionRepository workSessionRepository;
+    private final GitHubRepositoryService gitHubRepositoryService;
 
-    public ProjectService(ProjectRepository projectRepository, WorkSessionRepository workSessionRepository) {
+    public ProjectService(ProjectRepository projectRepository,
+                          WorkSessionRepository workSessionRepository,
+                          GitHubRepositoryService gitHubRepositoryService) {
         this.projectRepository = projectRepository;
         this.workSessionRepository = workSessionRepository;
+        this.gitHubRepositoryService = gitHubRepositoryService;
     }
 
     @Transactional
@@ -37,6 +42,14 @@ public class ProjectService {
                 request.techStack() != null ? request.techStack().trim() : null,
                 request.status() != null ? request.status() : ProjectStatus.ACTIVE
         );
+
+        if (request.githubRepoId() != null) {
+            if (projectRepository.existsByUserIdAndGithubRepoId(userId, request.githubRepoId())) {
+                throw new ConflictException("This GitHub repository is already linked to another project in your workspace.");
+            }
+            GitHubApiRepo repo = gitHubRepositoryService.fetchVerifiedRepository(userId, request.githubRepoId());
+            applyGitHubRepoMetadata(project, repo);
+        }
 
         Project savedProject = projectRepository.save(project);
         return ProjectResponse.fromProject(savedProject, null);
@@ -89,9 +102,28 @@ public class ProjectService {
         if (request.description() != null) {
             project.setDescription(request.description().trim());
         }
-        if (request.repositoryUrl() != null) {
-            project.setRepositoryUrl(request.repositoryUrl().trim());
+
+        if (Boolean.TRUE.equals(request.unlinkGithub())) {
+            project.clearGithubRepository();
+            if (request.repositoryUrl() == null) {
+                project.setRepositoryUrl(null);
+            }
         }
+
+        if (request.githubRepoId() != null) {
+            if (projectRepository.existsByUserIdAndGithubRepoIdAndIdNot(userId, request.githubRepoId(), id)) {
+                throw new ConflictException("This GitHub repository is already linked to another project in your workspace.");
+            }
+            GitHubApiRepo repo = gitHubRepositoryService.fetchVerifiedRepository(userId, request.githubRepoId());
+            applyGitHubRepoMetadata(project, repo);
+        } else if (request.repositoryUrl() != null) {
+            String trimmedUrl = request.repositoryUrl().trim();
+            if (!Objects.equals(trimmedUrl, project.getRepositoryUrl())) {
+                project.clearGithubRepository();
+            }
+            project.setRepositoryUrl(trimmedUrl.isEmpty() ? null : trimmedUrl);
+        }
+
         if (request.techStack() != null) {
             project.setTechStack(request.techStack().trim());
         }
@@ -105,6 +137,19 @@ public class ProjectService {
                 .map(s -> s.getEndedAt() != null ? s.getEndedAt() : s.getStartedAt())
                 .orElse(null);
         return ProjectResponse.fromProject(updatedProject, lastActivity);
+    }
+
+    private void applyGitHubRepoMetadata(Project project, GitHubApiRepo repo) {
+        project.setGithubRepoId(repo.id());
+        project.setGithubNodeId(repo.nodeId());
+        project.setGithubRepoOwner(repo.owner());
+        project.setGithubRepoName(repo.name());
+        project.setGithubRepoFullName(repo.fullName());
+        project.setGithubDefaultBranch(repo.defaultBranch());
+        project.setGithubVisibility(repo.visibility());
+        if (repo.htmlUrl() != null && !repo.htmlUrl().isBlank()) {
+            project.setRepositoryUrl(repo.htmlUrl());
+        }
     }
 
     @Transactional

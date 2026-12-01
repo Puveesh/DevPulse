@@ -25,11 +25,15 @@ import {
   Square,
 } from 'lucide-react';
 import { formatDate, formatDuration } from '../../lib/utils';
+import { toSafeExternalHref } from '../../lib/url';
+import { GitHubIcon } from '../../components/common/GitHubIcon';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Project, ProjectStatus } from '../../types';
 
 export function ProjectsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const {
     activeSession,
@@ -66,7 +70,12 @@ export function ProjectsPage() {
       searchParams.delete('from');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    if (searchParams.get('github') === 'connected') {
+      queryClient.invalidateQueries({ queryKey: ['github'] });
+      searchParams.delete('github');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, queryClient]);
 
   const { data: projects, isLoading, isError, error } = useProjects({
     search: search.trim() || undefined,
@@ -202,6 +211,13 @@ export function ProjectsPage() {
                   <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
                     <Terminal className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                     <span className="truncate">{project.techStack}</span>
+                  </div>
+                )}
+
+                {project.githubRepoFullName && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-blue-300 font-mono">
+                    <GitHubIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <span className="truncate">{project.githubRepoFullName}</span>
                   </div>
                 )}
               </div>
@@ -353,9 +369,9 @@ export function ProjectsPage() {
                   </div>
 
                   <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    {project.repositoryUrl && (
+                    {toSafeExternalHref(project.repositoryUrl) && (
                       <a
-                        href={project.repositoryUrl}
+                        href={toSafeExternalHref(project.repositoryUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-md transition-colors"

@@ -4,8 +4,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { Alert } from '../../components/ui/Alert';
-import { Link2, Unlink, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Link2, Unlink, CheckCircle2, AlertCircle, Loader2, ExternalLink, AlertTriangle, RefreshCw } from 'lucide-react';
 import { initiateGoogleOAuth } from '../auth/googleAuth';
+import { GitHubIcon } from '../../components/common/GitHubIcon';
+import { initiateGitHubConnect, useDisconnectGitHub, useGitHubConnection } from '../../hooks/useGitHub';
+import { formatDate } from '../../lib/utils';
+import { toSafeExternalHref } from '../../lib/url';
 
 function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -41,9 +45,20 @@ export function ConnectedAccountsCard({ onNotify }: ConnectedAccountsCardProps) 
   const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // GitHub connection state
+  const { data: githubConn, isLoading: isGitHubLoading } = useGitHubConnection();
+  const disconnectGitHubMutation = useDisconnectGitHub();
+  const [isConnectingGitHub, setIsConnectingGitHub] = useState<boolean>(false);
+  const [includePrivateRepos, setIncludePrivateRepos] = useState<boolean>(true);
+  const [isDisconnectGitHubModalOpen, setIsDisconnectGitHubModalOpen] = useState<boolean>(false);
+
   const isGoogleConnected = !!user?.googleLinked;
   const connectedEmail = user?.googleEmail || user?.email;
   const hasPassword = !!user?.hasPassword;
+
+  const isGitHubConnected = !!githubConn?.connected;
+  const isGitHubRevoked = githubConn?.status === 'REVOKED';
+  const githubProfileHref = toSafeExternalHref(githubConn?.profileUrl);
 
   const handleConnectGoogle = async () => {
     setErrorMessage(null);
@@ -80,6 +95,38 @@ export function ConnectedAccountsCard({ onNotify }: ConnectedAccountsCardProps) 
       }
     } finally {
       setIsUnlinking(false);
+    }
+  };
+
+  const handleConnectGitHub = async () => {
+    setErrorMessage(null);
+    setIsConnectingGitHub(true);
+    await initiateGitHubConnect({
+      returnTo: '/settings',
+      includePrivate: includePrivateRepos,
+      onError: (err) => {
+        setErrorMessage(err);
+        setIsConnectingGitHub(false);
+      },
+    });
+  };
+
+  const handleConfirmDisconnectGitHub = async () => {
+    setErrorMessage(null);
+    try {
+      await disconnectGitHubMutation.mutateAsync();
+      setIsDisconnectGitHubModalOpen(false);
+      onNotify?.({
+        type: 'success',
+        title: 'GitHub Disconnected',
+        message: 'GitHub account disconnected. All projects, tasks, sessions, and notes remain preserved.',
+      });
+    } catch (err) {
+      if (err instanceof Error) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage('Failed to disconnect GitHub account.');
+      }
     }
   };
 
@@ -172,8 +219,174 @@ export function ConnectedAccountsCard({ onNotify }: ConnectedAccountsCardProps) 
               </p>
             </div>
           </div>
+
+          {/* GitHub Integration Row */}
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                {isGitHubConnected && githubConn?.avatarUrl ? (
+                  <img
+                    src={githubConn.avatarUrl}
+                    alt={githubConn.username || 'GitHub'}
+                    className="w-9 h-9 rounded-lg border border-zinc-700/60 object-cover shrink-0 mt-0.5"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-lg border border-zinc-700/60 bg-zinc-900 flex items-center justify-center shrink-0 mt-0.5">
+                    <GitHubIcon className="w-5 h-5 text-zinc-100" />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-zinc-100">GitHub Account</span>
+                    {isGitHubLoading ? (
+                      <span className="text-[11px] text-zinc-500">Checking status...</span>
+                    ) : isGitHubConnected ? (
+                      isGitHubRevoked ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20 font-medium">
+                          <AlertTriangle className="w-3 h-3" />
+                          Authorization Revoked
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          Connected
+                        </span>
+                      )
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400 border border-zinc-700">
+                        Not connected
+                      </span>
+                    )}
+                  </div>
+
+                  {isGitHubConnected ? (
+                    <div className="space-y-0.5 text-xs text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-zinc-200">@{githubConn?.username}</span>
+                        {githubConn?.displayName && githubConn.displayName !== githubConn.username && (
+                          <span>({githubConn.displayName})</span>
+                        )}
+                        {githubProfileHref && (
+                          <a
+                            href={githubProfileHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                          >
+                            <span>View profile</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        {githubConn?.totalReposCount ?? 0} accessible repositories ·{' '}
+                        {githubConn?.connectedAt ? `Connected ${formatDate(githubConn.connectedAt)}` : 'OAuth linked'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-zinc-400">
+                        Connect your GitHub account to browse repositories, view directory trees, and link repos to DevPulse projects.
+                      </p>
+                      <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={includePrivateRepos}
+                          onChange={(e) => setIncludePrivateRepos(e.target.checked)}
+                          className="rounded border-zinc-700 bg-zinc-900 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>Include private repositories</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="shrink-0 self-start sm:self-center flex flex-wrap items-center gap-2">
+                {isGitHubConnected ? (
+                  <>
+                    {isGitHubRevoked && (
+                      <Button
+                        size="sm"
+                        onClick={handleConnectGitHub}
+                        isLoading={isConnectingGitHub}
+                        className="bg-amber-600 hover:bg-amber-500 text-white"
+                        leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                      >
+                        Reconnect GitHub
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsDisconnectGitHubModalOpen(true)}
+                      className="border-zinc-700 hover:border-red-500/50 hover:bg-red-950/20 hover:text-red-300 text-zinc-300"
+                      leftIcon={<Unlink className="w-3.5 h-3.5 text-zinc-400" />}
+                    >
+                      Disconnect GitHub
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={handleConnectGitHub}
+                    isLoading={isConnectingGitHub}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium shadow-sm"
+                    leftIcon={isConnectingGitHub ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitHubIcon className="w-3.5 h-3.5" />}
+                  >
+                    {isConnectingGitHub ? 'Connecting...' : 'Connect GitHub'}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-2.5 border-t border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">
+              <p>
+                GitHub integration is separate from Google Sign-In. Access tokens are encrypted at rest on the server and never exposed to the browser.
+              </p>
+            </div>
+          </div>
         </CardContent>
       </Card>
+
+      {/* Disconnect GitHub Confirmation Modal */}
+      <Modal
+        isOpen={isDisconnectGitHubModalOpen}
+        onClose={() => setIsDisconnectGitHubModalOpen(false)}
+        title="Disconnect GitHub Account"
+      >
+        <div className="space-y-4 text-xs text-zinc-300">
+          <p>
+            Are you sure you want to disconnect GitHub account{' '}
+            <strong className="text-zinc-100 font-mono">@{githubConn?.username}</strong>?
+          </p>
+          <p className="text-zinc-400 leading-relaxed">
+            Disconnecting only removes your GitHub account association and encrypted OAuth tokens.
+            Your DevPulse account, projects, work sessions, tasks, and notes will not be deleted.
+            Projects linked to GitHub will preserve their repository references, and live GitHub browsing
+            will resume once you reconnect.
+          </p>
+          <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsDisconnectGitHubModalOpen(false)}
+              disabled={disconnectGitHubMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleConfirmDisconnectGitHub}
+              isLoading={disconnectGitHubMutation.isPending}
+            >
+              Disconnect GitHub
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Disconnect Google Confirmation Modal */}
       <Modal

@@ -31,8 +31,11 @@ import {
   Square,
 } from 'lucide-react';
 import { formatDate, formatTime, formatDuration } from '../../lib/utils';
+import { toSafeExternalHref } from '../../lib/url';
 import type { TaskStatus, WorkSession, ApiResponse } from '../../types';
 import { DailyNotesTab } from '../notes/DailyNotesTab';
+import { ProjectGitHubTab } from './ProjectGitHubTab';
+import { GitHubIcon } from '../../components/common/GitHubIcon';
 import { useDailyNotesHistory } from '../../hooks/useDailyNotes';
 import apiClient from '../../lib/api';
 
@@ -78,20 +81,20 @@ export function ProjectDetailPage() {
   const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
   const [taskSuccessMsg, setTaskSuccessMsg] = useState<string | null>(null);
 
-  const tabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'attachments' | null;
-  const validTabs: ('tasks' | 'sessions' | 'notes' | 'attachments')[] = ['tasks', 'sessions', 'notes', 'attachments'];
+  const tabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments' | null;
+  const validTabs: ('tasks' | 'sessions' | 'notes' | 'github' | 'attachments')[] = ['tasks', 'sessions', 'notes', 'github', 'attachments'];
   const initialTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'tasks';
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'sessions' | 'notes' | 'attachments'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'tasks' | 'sessions' | 'notes' | 'github' | 'attachments'>(initialTab);
 
   useEffect(() => {
-    const currentTabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'attachments' | null;
+    const currentTabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments' | null;
     if (currentTabParam && validTabs.includes(currentTabParam) && currentTabParam !== activeTab) {
       setActiveTab(currentTabParam);
     }
   }, [searchParams]);
 
-  const handleTabChange = (newTab: 'tasks' | 'sessions' | 'notes' | 'attachments') => {
+  const handleTabChange = (newTab: 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments') => {
     setActiveTab(newTab);
     setSearchParams(
       (prev) => {
@@ -200,9 +203,9 @@ export function ProjectDetailPage() {
             </p>
           </div>
 
-          {project.repositoryUrl && (
+          {toSafeExternalHref(project.repositoryUrl) && (
             <a
-              href={project.repositoryUrl}
+              href={toSafeExternalHref(project.repositoryUrl)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 text-xs font-medium text-zinc-200 hover:text-white hover:bg-zinc-750 transition-colors shrink-0"
@@ -398,6 +401,20 @@ export function ProjectDetailPage() {
               <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-zinc-800 text-zinc-300">
                 {notesHistory.length}
               </span>
+            )}
+          </button>
+          <button
+            onClick={() => handleTabChange('github')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'github'
+                ? 'border-blue-500 text-blue-400'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <GitHubIcon className="w-3.5 h-3.5" />
+            <span>GitHub</span>
+            {project.githubRepoId && (
+              <span className="ml-1 w-1.5 h-1.5 rounded-full bg-emerald-400" title="Linked to GitHub" />
             )}
           </button>
           {/* <button
@@ -666,6 +683,10 @@ export function ProjectDetailPage() {
               }
             }}
           />
+        )}
+
+        {activeTab === 'github' && (
+          <ProjectGitHubTab project={project} />
         )}
 
         {activeTab === 'attachments' && (

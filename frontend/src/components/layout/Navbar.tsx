@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Plus } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { DevPulseLogo } from '../common/DevPulseLogo';
 import { useNavigate } from 'react-router-dom';
 import { LogoutConfirmModal } from '../common/LogoutConfirmModal';
 import { ProjectModal } from '../../features/projects/ProjectModal';
@@ -45,8 +46,8 @@ export function Navbar() {
   return (
     <>
       <header className="h-14 border-b border-zinc-800/80 bg-zinc-950/40 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-zinc-300">DevPulse</span>
+        <div className="flex items-center gap-2">
+          <DevPulseLogo size="xs" variant="badge" showText />
         </div>
 
         <div className="flex items-center gap-4">

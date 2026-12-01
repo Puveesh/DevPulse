@@ -34,7 +34,7 @@ public interface WorkSessionRepository extends JpaRepository<WorkSession, UUID>,
 
     Optional<WorkSession> findFirstByUserIdOrderByStartedAtAsc(UUID userId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM WorkSession w WHERE w.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);
 

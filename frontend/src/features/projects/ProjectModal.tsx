@@ -8,8 +8,13 @@ import { Input } from '../../components/ui/Input';
 import { Textarea } from '../../components/ui/Textarea';
 import { Select } from '../../components/ui/Select';
 import { Alert } from '../../components/ui/Alert';
+import { GitHubIcon } from '../../components/common/GitHubIcon';
+import { GitHubRepoSelector } from '../github/GitHubRepoSelector';
 import { useCreateProject, useUpdateProject } from '../../hooks/useProjects';
-import type { Project, ProjectStatus } from '../../types';
+import { initiateGitHubConnect, useGitHubConnection } from '../../hooks/useGitHub';
+import { isValidUrl, normalizeOptionalUrl, normalizeUrl } from '../../lib/url';
+import { Globe, Lock, X } from 'lucide-react';
+import type { GitHubRepo, Project, ProjectStatus } from '../../types';
 
 const projectSchema = z.object({
   name: z
@@ -19,9 +24,13 @@ const projectSchema = z.object({
   description: z.string().optional(),
   repositoryUrl: z
     .string()
-    .url('Please enter a valid URL')
-    .max(500, 'Repository URL cannot exceed 500 characters')
-    .or(z.literal(''))
+    .trim()
+    .refine((val) => isValidUrl(val), {
+      message: 'Please enter a valid URL',
+    })
+    .refine((val) => normalizeUrl(val).length <= 500, {
+      message: 'Repository URL cannot exceed 500 characters',
+    })
     .optional(),
   techStack: z
     .string()
@@ -41,15 +50,25 @@ interface ProjectModalProps {
 
 export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: ProjectModalProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [repoMode, setRepoMode] = useState<'github' | 'manual'>('github');
+  const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null);
+  const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
+  const [unlinkGithub, setUnlinkGithub] = useState<boolean>(false);
+  const [isConnectingGitHub, setIsConnectingGitHub] = useState<boolean>(false);
+
   const isEditing = !!projectToEdit;
 
   const createMutation = useCreateProject();
   const updateMutation = useUpdateProject();
+  const { data: githubConn } = useGitHubConnection();
+
+  const isGitHubConnected = Boolean(githubConn?.connected) && githubConn?.status !== 'REVOKED';
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ProjectFormData>({
     resolver: zodResolver(projectSchema),
@@ -71,6 +90,10 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
         techStack: projectToEdit.techStack || '',
         status: projectToEdit.status,
       });
+      setSelectedRepoId(projectToEdit.githubRepoId ?? null);
+      setSelectedRepo(null);
+      setUnlinkGithub(false);
+      setRepoMode(projectToEdit.githubRepoId || isGitHubConnected ? 'github' : 'manual');
     } else {
       reset({
         name: '',
@@ -79,30 +102,78 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
         techStack: '',
         status: 'ACTIVE',
       });
+      setSelectedRepoId(null);
+      setSelectedRepo(null);
+      setUnlinkGithub(false);
+      setRepoMode(isGitHubConnected ? 'github' : 'manual');
     }
     setErrorMsg(null);
-  }, [projectToEdit, reset, isOpen]);
+  }, [projectToEdit, reset, isOpen, isGitHubConnected]);
+
+  const handleSelectGitHubRepo = (repo: GitHubRepo) => {
+    setSelectedRepo(repo);
+    setSelectedRepoId(repo.id);
+    setUnlinkGithub(false);
+    setValue('repositoryUrl', repo.htmlUrl, { shouldValidate: true });
+  };
+
+  const handleClearGitHubRepo = () => {
+    setSelectedRepo(null);
+    setSelectedRepoId(null);
+    if (projectToEdit?.githubRepoId) {
+      setUnlinkGithub(true);
+    }
+    setValue('repositoryUrl', '', { shouldValidate: true });
+  };
+
+  const handleConnectGitHub = async () => {
+    setIsConnectingGitHub(true);
+    setErrorMsg(null);
+    await initiateGitHubConnect({
+      returnTo: '/projects',
+      includePrivate: true,
+      onError: (msg) => {
+        setErrorMsg(msg);
+        setIsConnectingGitHub(false);
+      },
+    });
+  };
 
   const onSubmit = async (data: ProjectFormData) => {
     setErrorMsg(null);
     try {
-      const payload = {
-        name: data.name,
-        description: data.description || undefined,
-        repositoryUrl: data.repositoryUrl || undefined,
-        techStack: data.techStack || undefined,
-        status: data.status as ProjectStatus,
-      };
+      const normalizedManualUrl = normalizeOptionalUrl(data.repositoryUrl) ?? undefined;
 
       if (isEditing && projectToEdit) {
-        const updated = await updateMutation.mutateAsync({ id: projectToEdit.id, payload });
+        const updated = await updateMutation.mutateAsync({
+          id: projectToEdit.id,
+          payload: {
+            name: data.name,
+            description: data.description || undefined,
+            repositoryUrl: repoMode === 'manual' ? normalizedManualUrl ?? '' : normalizedManualUrl,
+            techStack: data.techStack || undefined,
+            status: data.status as ProjectStatus,
+            githubRepoId: repoMode === 'github' && selectedRepoId ? selectedRepoId : undefined,
+            unlinkGithub:
+              unlinkGithub || (repoMode === 'manual' && Boolean(projectToEdit.githubRepoId))
+                ? true
+                : undefined,
+          },
+        });
         if (onSuccess) {
           onSuccess(updated);
         } else {
           onClose();
         }
       } else {
-        const created = await createMutation.mutateAsync(payload);
+        const created = await createMutation.mutateAsync({
+          name: data.name,
+          description: data.description || undefined,
+          repositoryUrl: normalizedManualUrl,
+          techStack: data.techStack || undefined,
+          status: data.status as ProjectStatus,
+          githubRepoId: repoMode === 'github' && selectedRepoId ? selectedRepoId : undefined,
+        });
         if (onSuccess) {
           onSuccess(created);
         } else {
@@ -125,6 +196,16 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
     { label: 'Archived', value: 'ARCHIVED' },
   ];
 
+  const { onBlur: registerRepoOnBlur, ...repoFieldProps } = register('repositoryUrl');
+
+  const activeLinkedLabel =
+    selectedRepo?.fullName ||
+    (selectedRepoId && projectToEdit?.githubRepoId === selectedRepoId
+      ? projectToEdit.githubRepoFullName
+      : null);
+  const activeLinkedVisibility =
+    selectedRepo?.isPrivate ?? (projectToEdit?.githubVisibility === 'private');
+
   return (
     <Modal
       isOpen={isOpen}
@@ -135,6 +216,7 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
           ? 'Update the project details and metadata'
           : 'Define a new project repository or workspace to track'
       }
+      className="max-w-xl"
     >
       {errorMsg && (
         <div className="mb-4">
@@ -157,29 +239,155 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
           {...register('description')}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Repository URL"
-            placeholder="https://github.com/..."
-            error={errors.repositoryUrl?.message}
-            {...register('repositoryUrl')}
-          />
+        {/* GitHub Repository Section (Optional) */}
+        <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-zinc-200 flex items-center gap-1.5">
+              <GitHubIcon className="w-3.5 h-3.5 text-zinc-300" />
+              <span>GitHub Repository</span>
+              <span className="text-zinc-500 font-normal">(optional)</span>
+            </span>
 
+            {isGitHubConnected && (
+              <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setRepoMode('github')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    repoMode === 'github'
+                      ? 'bg-zinc-800 text-white font-medium'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Select from GitHub
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRepoMode('manual');
+                    setSelectedRepo(null);
+                    setSelectedRepoId(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    repoMode === 'manual'
+                      ? 'bg-zinc-800 text-white font-medium'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Enter URL Manually
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!isGitHubConnected ? (
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/50 px-3 py-2.5">
+                <p className="text-xs text-zinc-400">
+                  Connect your GitHub account to select repositories directly.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleConnectGitHub}
+                  isLoading={isConnectingGitHub}
+                  className="shrink-0"
+                  leftIcon={<GitHubIcon className="w-3.5 h-3.5" />}
+                >
+                  Connect GitHub
+                </Button>
+              </div>
+
+              <Input
+                label="Repository URL (Manual)"
+                placeholder="https://github.com/..."
+                error={errors.repositoryUrl?.message}
+                {...repoFieldProps}
+                onBlur={(e) => {
+                  registerRepoOnBlur(e);
+                  const trimmed = e.target.value.trim();
+                  if (!trimmed) {
+                    if (e.target.value !== '') {
+                      setValue('repositoryUrl', '', { shouldValidate: true });
+                    }
+                    return;
+                  }
+                  if (isValidUrl(trimmed)) {
+                    setValue('repositoryUrl', normalizeUrl(trimmed), { shouldValidate: true });
+                  }
+                }}
+              />
+            </div>
+          ) : repoMode === 'github' ? (
+            <div className="space-y-2.5">
+              {selectedRepoId && activeLinkedLabel && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GitHubIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <span className="font-mono font-medium text-blue-200 truncate">
+                      {activeLinkedLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-zinc-300">
+                      {activeLinkedVisibility ? <Lock className="w-2.5 h-2.5" /> : <Globe className="w-2.5 h-2.5" />}
+                      {activeLinkedVisibility ? 'Private' : 'Public'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClearGitHubRepo}
+                    title="Clear selected repository"
+                    className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <GitHubRepoSelector
+                selectedRepoId={selectedRepoId}
+                currentProjectId={projectToEdit?.id ?? null}
+                onSelect={handleSelectGitHubRepo}
+              />
+            </div>
+          ) : (
+            <Input
+              label="Repository URL"
+              placeholder="https://github.com/..."
+              error={errors.repositoryUrl?.message}
+              {...repoFieldProps}
+              onBlur={(e) => {
+                registerRepoOnBlur(e);
+                const trimmed = e.target.value.trim();
+                if (!trimmed) {
+                  if (e.target.value !== '') {
+                    setValue('repositoryUrl', '', { shouldValidate: true });
+                  }
+                  return;
+                }
+                if (isValidUrl(trimmed)) {
+                  setValue('repositoryUrl', normalizeUrl(trimmed), { shouldValidate: true });
+                }
+              }}
+            />
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
             label="Project Status"
             options={statusOptions}
             error={errors.status?.message}
             {...register('status')}
           />
-        </div>
 
-        <Input
-          label="Tech Stack"
-          placeholder="e.g. React, TypeScript, Spring Boot, MySQL"
-          helperText="Comma-separated technologies or libraries"
-          error={errors.techStack?.message}
-          {...register('techStack')}
-        />
+          <Input
+            label="Tech Stack"
+            placeholder="e.g. React, TypeScript, Spring Boot"
+            error={errors.techStack?.message}
+            {...register('techStack')}
+          />
+        </div>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
@@ -197,4 +405,3 @@ export function ProjectModal({ isOpen, onClose, projectToEdit, onSuccess }: Proj
     </Modal>
   );
 }
-

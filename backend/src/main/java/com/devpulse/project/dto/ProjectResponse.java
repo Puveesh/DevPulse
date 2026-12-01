@@ -16,7 +16,14 @@ public record ProjectResponse(
         ProjectStatus status,
         Instant createdAt,
         Instant updatedAt,
-        Instant lastActivity
+        Instant lastActivity,
+        Long githubRepoId,
+        String githubNodeId,
+        String githubRepoOwner,
+        String githubRepoName,
+        String githubRepoFullName,
+        String githubDefaultBranch,
+        String githubVisibility
 ) {
     public static ProjectResponse fromProject(Project project) {
         return fromProject(project, null);
@@ -33,7 +40,14 @@ public record ProjectResponse(
                 project.getStatus(),
                 project.getCreatedAt(),
                 project.getUpdatedAt(),
-                lastActivity
+                lastActivity,
+                project.getGithubRepoId(),
+                project.getGithubNodeId(),
+                project.getGithubRepoOwner(),
+                project.getGithubRepoName(),
+                project.getGithubRepoFullName(),
+                project.getGithubDefaultBranch(),
+                project.getGithubVisibility()
         );
     }
 }

@@ -22,7 +22,7 @@ public interface DailyNoteRepository extends JpaRepository<DailyNote, UUID> {
     Page<DailyNote> findByProjectIdAndUserIdOrderByNoteDateDesc(UUID projectId, UUID userId, Pageable pageable);
     boolean existsByProjectIdAndUserIdAndNoteDate(UUID projectId, UUID userId, LocalDate noteDate);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM DailyNote n WHERE n.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);
 }

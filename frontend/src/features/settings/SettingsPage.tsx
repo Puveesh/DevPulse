@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -26,6 +27,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatDate } from '../../lib/utils';
+import { isValidUrl, normalizeOptionalUrl, normalizeUrl, toSafeExternalHref } from '../../lib/url';
 import { ProfileAvatarUpload } from './ProfileAvatarUpload';
 import { TagMultiSelect } from './TagMultiSelect';
 import { DeleteAccountModal } from './DeleteAccountModal';
@@ -85,6 +87,7 @@ const SUGGESTED_TECHNOLOGIES = [
 
 export function SettingsPage() {
   const { user, refreshProfile, updateProfile, updatePreferences, uploadAvatar, removeAvatar } = useAuth();
+  const queryClient = useQueryClient();
 
   // Mode toggles
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -110,6 +113,9 @@ export function SettingsPage() {
     const linked = searchParams.get('linked');
     const oauthError = searchParams.get('error');
     const oauthMessage = searchParams.get('message');
+    const githubStatus = searchParams.get('github');
+    const githubError = searchParams.get('github_error');
+    const githubMessage = searchParams.get('github_message');
 
     if (linked === 'google') {
       setStatusNotification({
@@ -119,6 +125,21 @@ export function SettingsPage() {
       });
       refreshProfile().catch(() => {});
       window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (githubStatus === 'connected') {
+      setStatusNotification({
+        type: 'success',
+        title: 'GitHub Connected',
+        message: 'Your GitHub account has been connected to DevPulse.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['github'] });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (githubError || githubMessage) {
+      setStatusNotification({
+        type: 'error',
+        title: 'GitHub Connection Failed',
+        message: githubMessage || `Failed to connect GitHub: ${githubError}`,
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
     } else if (oauthError || oauthMessage) {
       setStatusNotification({
         type: 'error',
@@ -127,7 +148,7 @@ export function SettingsPage() {
       });
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, [searchParams, refreshProfile]);
+  }, [searchParams, refreshProfile, queryClient]);
 
   // Clipboard copy state
   const [isCopied, setIsCopied] = useState(false);
@@ -203,14 +224,22 @@ export function SettingsPage() {
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  // URL Validator Helper
-  const isValidUrl = (url: string) => {
-    if (!url.trim()) return true;
-    try {
-      const parsed = new URL(url.startsWith('http://') || url.startsWith('https://') ? url : `https://${url}`);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
-      return false;
+  const handleBlurNormalizeUrl = (field: 'githubUrl' | 'portfolioUrl') => {
+    setProfileForm((prev) => {
+      const currentValue = prev[field];
+      const trimmed = currentValue.trim();
+      if (!trimmed) {
+        return currentValue === '' ? prev : { ...prev, [field]: '' };
+      }
+      if (isValidUrl(trimmed)) {
+        const normalized = normalizeUrl(trimmed);
+        return { ...prev, [field]: normalized };
+      }
+      return prev;
+    });
+
+    if (profileErrors[field] && isValidUrl(profileForm[field])) {
+      setProfileErrors((prev) => ({ ...prev, [field]: undefined }));
     }
   };
 
@@ -222,11 +251,11 @@ export function SettingsPage() {
       errors.displayName = 'Display name cannot be blank';
     }
 
-    if (profileForm.githubUrl.trim() && !isValidUrl(profileForm.githubUrl)) {
+    if (!isValidUrl(profileForm.githubUrl)) {
       errors.githubUrl = 'Please enter a valid GitHub URL (e.g. https://github.com/username)';
     }
 
-    if (profileForm.portfolioUrl.trim() && !isValidUrl(profileForm.portfolioUrl)) {
+    if (!isValidUrl(profileForm.portfolioUrl)) {
       errors.portfolioUrl = 'Please enter a valid Portfolio URL (e.g. https://myportfolio.dev)';
     }
 
@@ -239,15 +268,8 @@ export function SettingsPage() {
     setIsSavingProfile(true);
     setStatusNotification(null);
 
-    // Normalize URLs
-    const normalizeUrl = (u: string) => {
-      const trimmed = u.trim();
-      if (!trimmed) return '';
-      if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-        return `https://${trimmed}`;
-      }
-      return trimmed;
-    };
+    const normalizedGithubUrl = normalizeOptionalUrl(profileForm.githubUrl);
+    const normalizedPortfolioUrl = normalizeOptionalUrl(profileForm.portfolioUrl);
 
     try {
       await updateProfile({
@@ -257,8 +279,8 @@ export function SettingsPage() {
         experienceLevel: profileForm.experienceLevel || null,
         programmingLanguages: profileForm.programmingLanguages.join(', '),
         technologies: profileForm.technologies.join(', '),
-        githubUrl: normalizeUrl(profileForm.githubUrl) || null,
-        portfolioUrl: normalizeUrl(profileForm.portfolioUrl) || null,
+        githubUrl: normalizedGithubUrl,
+        portfolioUrl: normalizedPortfolioUrl,
         currentFocus: profileForm.currentFocus.trim() || null,
       });
 
@@ -647,9 +669,13 @@ export function SettingsPage() {
                   <Input
                     label="GitHub Profile URL"
                     value={profileForm.githubUrl}
-                    onChange={(e) =>
-                      setProfileForm({ ...profileForm, githubUrl: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setProfileForm({ ...profileForm, githubUrl: e.target.value });
+                      if (profileErrors.githubUrl) {
+                        setProfileErrors((prev) => ({ ...prev, githubUrl: undefined }));
+                      }
+                    }}
+                    onBlur={() => handleBlurNormalizeUrl('githubUrl')}
                     placeholder="https://github.com/yourusername"
                     error={profileErrors.githubUrl}
                   />
@@ -665,9 +691,9 @@ export function SettingsPage() {
                           )}
                         </span>
                       </div>
-                      {user?.githubUrl && (
+                      {toSafeExternalHref(user?.githubUrl) && (
                         <a
-                          href={user.githubUrl}
+                          href={toSafeExternalHref(user?.githubUrl)!}
                           target="_blank"
                           rel="noreferrer"
                           className="text-blue-400 hover:text-blue-300 p-1 shrink-0"
@@ -685,9 +711,13 @@ export function SettingsPage() {
                   <Input
                     label="Portfolio Website"
                     value={profileForm.portfolioUrl}
-                    onChange={(e) =>
-                      setProfileForm({ ...profileForm, portfolioUrl: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setProfileForm({ ...profileForm, portfolioUrl: e.target.value });
+                      if (profileErrors.portfolioUrl) {
+                        setProfileErrors((prev) => ({ ...prev, portfolioUrl: undefined }));
+                      }
+                    }}
+                    onBlur={() => handleBlurNormalizeUrl('portfolioUrl')}
                     placeholder="https://myportfolio.dev"
                     error={profileErrors.portfolioUrl}
                   />
@@ -703,9 +733,9 @@ export function SettingsPage() {
                           )}
                         </span>
                       </div>
-                      {user?.portfolioUrl && (
+                      {toSafeExternalHref(user?.portfolioUrl) && (
                         <a
-                          href={user.portfolioUrl}
+                          href={toSafeExternalHref(user?.portfolioUrl)!}
                           target="_blank"
                           rel="noreferrer"
                           className="text-blue-400 hover:text-blue-300 p-1 shrink-0"

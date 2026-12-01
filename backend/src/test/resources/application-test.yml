@@ -30,3 +30,9 @@ app:
       client-secret: test-google-client-secret
       redirect-uri: http://localhost:8081/api/v1/auth/google/callback
       web-callback-uri: http://localhost:5173/dashboard
+    github:
+      client-id: test-github-client-id
+      client-secret: test-github-client-secret
+      redirect-uri: http://localhost:8081/api/v1/github/callback
+      encryption-key: dGVzdC1naXRodWItdG9rZW4tZW5jcnlwdGlvbi1rZXktMjU2LWJpdHM=
+      frontend-base-url: http://localhost:5173

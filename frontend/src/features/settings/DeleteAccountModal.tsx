@@ -16,7 +16,6 @@ import {
   User,
   ArrowRight,
   ArrowLeft,
-  Lock,
 } from 'lucide-react';
 
 interface DeleteAccountModalProps {
@@ -24,7 +23,7 @@ interface DeleteAccountModalProps {
   onClose: () => void;
 }
 
-const CONFIRMATION_PHRASE = 'DELETE MY ACCOUNT';
+export const CONFIRMATION_PHRASE = 'DELETE';
 
 const DATA_DELETION_ITEMS = [
   {
@@ -62,7 +61,6 @@ const DATA_DELETION_ITEMS = [
 export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps) {
   const { deleteAccount } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [password, setPassword] = useState('');
   const [confirmationInput, setConfirmationInput] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,16 +69,14 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
   useEffect(() => {
     if (isOpen) {
       setStep(1);
-      setPassword('');
       setConfirmationInput('');
       setIsDeleting(false);
       setErrorMsg(null);
     }
   }, [isOpen]);
 
-  const isConfirmationPhraseValid = confirmationInput.trim() === CONFIRMATION_PHRASE;
-  const isPasswordEntered = password.trim().length > 0;
-  const canSubmit = isConfirmationPhraseValid && isPasswordEntered && !isDeleting;
+  const isConfirmationPhraseValid = confirmationInput.trim().toUpperCase() === CONFIRMATION_PHRASE;
+  const canSubmit = isConfirmationPhraseValid && !isDeleting;
 
   const handleDeleteAccount = async () => {
     if (!canSubmit) return;
@@ -90,8 +86,7 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
 
     try {
       await deleteAccount({
-        password: password.trim(),
-        confirmation: confirmationInput.trim(),
+        confirmation: confirmationInput.trim().toUpperCase(),
       });
       // Auth context clears state and navigates to login
       onClose();
@@ -99,7 +94,7 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
       if (err instanceof Error) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Failed to permanently delete account. Please verify your password.');
+        setErrorMsg('Failed to permanently delete account.');
       }
       setIsDeleting(false);
     }
@@ -240,43 +235,25 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
         {step === 3 && (
           <div className="space-y-4">
             <div className="p-3.5 rounded-lg border border-red-500/30 bg-red-950/20 text-xs text-red-300 leading-relaxed">
-              To prevent accidental deletion, re-enter your current password and type{' '}
+              To prevent accidental deletion, type{' '}
               <span className="font-mono font-bold text-red-200 bg-red-900/40 px-1.5 py-0.5 rounded select-all border border-red-500/30">
                 {CONFIRMATION_PHRASE}
               </span>{' '}
-              below.
+              below to permanently remove your account and all associated workspace records.
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Account Password <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <Input
-                    type="password"
-                    placeholder="Enter your current password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pr-10"
-                    autoComplete="current-password"
-                  />
-                  <Lock className="w-4 h-4 text-zinc-500 absolute right-3 top-2.5 pointer-events-none" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Type <span className="font-mono text-red-400">{CONFIRMATION_PHRASE}</span> to confirm <span className="text-red-400">*</span>
-                </label>
-                <Input
-                  type="text"
-                  placeholder={CONFIRMATION_PHRASE}
-                  value={confirmationInput}
-                  onChange={(e) => setConfirmationInput(e.target.value)}
-                  className="font-mono text-xs"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                Type <span className="font-mono text-red-400 font-semibold">{CONFIRMATION_PHRASE}</span> to confirm <span className="text-red-400">*</span>
+              </label>
+              <Input
+                type="text"
+                placeholder={CONFIRMATION_PHRASE}
+                value={confirmationInput}
+                onChange={(e) => setConfirmationInput(e.target.value.toUpperCase())}
+                className="font-mono text-xs uppercase"
+                autoFocus
+              />
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-zinc-800">

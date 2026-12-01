@@ -23,21 +23,50 @@ export const API_BASE_URL = normalizeApiUrl(
 
 export const getApiBaseUrl = (): string => API_BASE_URL;
 
-// Token storage in memory/session for non-cookie fallback
-let memoryToken: string | null = typeof window !== 'undefined' ? sessionStorage.getItem('devpulse_token') : null;
+export const TOKEN_STORAGE_KEY = 'devpulse_token';
+
+/**
+ * Safely reads the JWT authentication token from browser storage.
+ * Checks localStorage first (enables cross-session restoration when reopening browser),
+ * and falls back to sessionStorage.
+ */
+export const getStoredToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+// Token storage in memory with persistence to localStorage and sessionStorage
+let memoryToken: string | null = getStoredToken();
 
 export const setAuthToken = (token: string | null) => {
   memoryToken = token;
   if (typeof window !== 'undefined') {
-    if (token) {
-      sessionStorage.setItem('devpulse_token', token);
-    } else {
-      sessionStorage.removeItem('devpulse_token');
+    try {
+      if (token) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      } else {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors in restricted environments or private browsing
     }
   }
 };
 
-export const getAuthToken = () => memoryToken;
+export const getAuthToken = (): string | null => {
+  if (memoryToken) return memoryToken;
+  const stored = getStoredToken();
+  if (stored) {
+    memoryToken = stored;
+  }
+  return memoryToken;
+};
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -49,8 +78,9 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  if (memoryToken && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${memoryToken}`;
+  const token = getAuthToken();
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
@@ -58,6 +88,16 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorResponse>) => {
+    if (error.response?.status === 401) {
+      const url = error.config?.url || '';
+      const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/register');
+      if (!isAuthEndpoint) {
+        setAuthToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('devpulse:auth-unauthorized'));
+        }
+      }
+    }
     return Promise.reject(error);
   }
 );

@@ -17,7 +17,7 @@ public interface AttachmentMetadataRepository extends JpaRepository<AttachmentMe
     Page<AttachmentMetadata> findByUserIdAndProjectId(UUID userId, UUID projectId, Pageable pageable);
     long countByUserId(UUID userId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM AttachmentMetadata a WHERE a.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);
 }

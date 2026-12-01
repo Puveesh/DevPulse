@@ -25,7 +25,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     List<Task> findByUserIdAndProjectIdOrderByCreatedAtDesc(UUID userId, UUID projectId);
     long countByUserIdAndStatus(UUID userId, TaskStatus status);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM Task t WHERE t.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);
 

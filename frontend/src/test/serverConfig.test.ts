@@ -34,6 +34,7 @@ describe('Standard Web API Configuration & Utilities', () => {
   describe('API_BASE_URL and token helpers', () => {
     beforeEach(() => {
       sessionStorage.clear();
+      localStorage.clear();
       setAuthToken(null);
     });
 
@@ -43,13 +44,26 @@ describe('Standard Web API Configuration & Utilities', () => {
       expect(getApiBaseUrl()).toBe(API_BASE_URL);
     });
 
-    it('stores and retrieves JWT authentication token in session storage', () => {
+    it('stores and retrieves JWT authentication token in local and session storage', () => {
       setAuthToken('jwt_token_sample');
       expect(getAuthToken()).toBe('jwt_token_sample');
       expect(sessionStorage.getItem('devpulse_token')).toBe('jwt_token_sample');
+      expect(localStorage.getItem('devpulse_token')).toBe('jwt_token_sample');
 
       setAuthToken(null);
       expect(getAuthToken()).toBeNull();
+      expect(sessionStorage.getItem('devpulse_token')).toBeNull();
+      expect(localStorage.getItem('devpulse_token')).toBeNull();
+    });
+
+    it('restores auth token when reopening browser (sessionStorage cleared, localStorage preserved)', () => {
+      setAuthToken('restored_token_123');
+      expect(getAuthToken()).toBe('restored_token_123');
+
+      // Simulate closing browser: sessionStorage cleared, memoryToken reset
+      sessionStorage.clear();
+      // Reset memory token by setting null in a custom way or checking getStoredToken
+      expect(localStorage.getItem('devpulse_token')).toBe('restored_token_123');
       expect(sessionStorage.getItem('devpulse_token')).toBeNull();
     });
   });

@@ -1,17 +1,22 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
 import { WorkSessionProvider } from './contexts/WorkSessionContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { PublicRoute } from './components/common/PublicRoute';
+import { OnboardingRoute } from './components/common/OnboardingRoute';
 import { AppLayout } from './components/layout/AppLayout';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { ProjectsPage } from './features/projects/ProjectsPage';
 import { ProjectDetailPage } from './features/projects/ProjectDetailPage';
 import { WorkSessionsPage } from './features/worklog/WorkSessionsPage';
 import { AnalyticsPage } from './features/analytics/AnalyticsPage';
+import { GitHubPage } from './features/github/GitHubPage';
+import { GitHubRepoDetailPage } from './features/github/GitHubRepoDetailPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { setAuthToken } from './lib/api';
@@ -46,6 +51,49 @@ function OAuthCallbackRedirect() {
   return <Navigate to={destination} replace />;
 }
 
+/**
+ * Dynamically updates browser tab title based on the active application route,
+ * maintaining consistent DevPulse branding.
+ */
+function PageTitleManager() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const path = location.pathname;
+    let title = 'DevPulse — Developer Work Log & Analytics';
+
+    if (path === '/dashboard') {
+      title = 'Dashboard | DevPulse';
+    } else if (path === '/projects') {
+      title = 'Projects | DevPulse';
+    } else if (path.startsWith('/projects/')) {
+      title = 'Project Details | DevPulse';
+    } else if (path === '/worklogs') {
+      title = 'Work Sessions | DevPulse';
+    } else if (path === '/analytics') {
+      title = 'Analytics | DevPulse';
+    } else if (path === '/github') {
+      title = 'GitHub | DevPulse';
+    } else if (path.startsWith('/github/')) {
+      title = 'GitHub Repository | DevPulse';
+    } else if (path === '/settings') {
+      title = 'Settings | DevPulse';
+    } else if (path === '/onboarding') {
+      title = 'Developer Profile Onboarding | DevPulse';
+    } else if (path === '/login') {
+      title = 'Sign In | DevPulse';
+    } else if (path === '/register') {
+      title = 'Create Account | DevPulse';
+    } else if (path.includes('/callback')) {
+      title = 'Authenticating... | DevPulse';
+    }
+
+    document.title = title;
+  }, [location.pathname]);
+
+  return null;
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -61,13 +109,21 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <PageTitleManager />
           <WorkSessionProvider>
             <Routes>
               {/* Public Auth Routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              <Route element={<PublicRoute />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+              </Route>
               <Route path="/auth/callback" element={<OAuthCallbackRedirect />} />
               <Route path="/oauth/callback" element={<OAuthCallbackRedirect />} />
+
+              {/* Onboarding Flow Route */}
+              <Route element={<OnboardingRoute />}>
+                <Route path="/onboarding" element={<OnboardingPage />} />
+              </Route>
 
               {/* Protected Application Routes */}
               <Route element={<ProtectedRoute />}>
@@ -78,6 +134,8 @@ export function App() {
                   <Route path="/projects/:id" element={<ProjectDetailPage />} />
                   <Route path="/worklogs" element={<WorkSessionsPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/github" element={<GitHubPage />} />
+                  <Route path="/github/:repositoryId" element={<GitHubRepoDetailPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                 </Route>
               </Route>

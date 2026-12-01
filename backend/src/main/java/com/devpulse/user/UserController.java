@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -88,8 +89,32 @@ public class UserController {
     @Operation(summary = "Permanently delete account", description = "Permanently deletes the authenticated developer account and all associated workspace records")
     public ResponseEntity<ApiResponse<Void>> deleteAccount(
             @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody DeleteAccountRequest request) {
-        userService.deleteAccount(principal.getId(), request);
+            @RequestBody(required = false) DeleteAccountRequest request,
+            @RequestParam(name = "confirmation", required = false) String confirmationParam,
+            @RequestHeader(name = "X-Confirmation", required = false) String confirmationHeader) {
+        String confirmation = null;
+        if (request != null && request.confirmation() != null && !request.confirmation().isBlank()) {
+            confirmation = request.confirmation();
+        } else if (confirmationParam != null && !confirmationParam.isBlank()) {
+            confirmation = confirmationParam;
+        } else if (confirmationHeader != null && !confirmationHeader.isBlank()) {
+            confirmation = confirmationHeader;
+        }
+
+        DeleteAccountRequest effectiveRequest = new DeleteAccountRequest(
+                confirmation
+        );
+        userService.deleteAccount(principal.getId(), effectiveRequest);
         return ResponseEntity.ok(ApiResponse.success("Account and all associated records permanently deleted", null));
+    }
+
+    @PostMapping("/account/delete")
+    @Operation(summary = "Permanently delete account (POST alternative)", description = "Permanently deletes the authenticated developer account and all associated workspace records via POST")
+    public ResponseEntity<ApiResponse<Void>> deleteAccountPost(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody(required = false) DeleteAccountRequest request,
+            @RequestParam(name = "confirmation", required = false) String confirmationParam,
+            @RequestHeader(name = "X-Confirmation", required = false) String confirmationHeader) {
+        return deleteAccount(principal, request, confirmationParam, confirmationHeader);
     }
 }

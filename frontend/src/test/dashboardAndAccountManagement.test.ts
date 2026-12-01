@@ -256,32 +256,29 @@ describe('Dashboard Simplification & Account Management Unit Tests', () => {
   });
 
   describe('Requirements 5 & 6: Permanent Account Deletion Validation Logic', () => {
-    const CONFIRMATION_PHRASE = 'DELETE MY ACCOUNT';
+    const CONFIRMATION_PHRASE = 'DELETE';
 
-    function evaluateCanDelete(password: string, confirmation: string, isDeleting: boolean) {
-      const isConfirmationPhraseValid = confirmation.trim() === CONFIRMATION_PHRASE;
-      const isPasswordEntered = password.trim().length > 0;
-      return isConfirmationPhraseValid && isPasswordEntered && !isDeleting;
+    function evaluateCanDelete(confirmation: string, isDeleting: boolean) {
+      const normalizedInput = confirmation.trim().toUpperCase();
+      const isConfirmationPhraseValid = normalizedInput === CONFIRMATION_PHRASE;
+      return isConfirmationPhraseValid && !isDeleting;
     }
 
-    it('disables deletion when password is empty', () => {
-      expect(evaluateCanDelete('', 'DELETE MY ACCOUNT', false)).toBe(false);
-      expect(evaluateCanDelete('   ', 'DELETE MY ACCOUNT', false)).toBe(false);
-    });
-
     it('disables deletion when confirmation phrase is incomplete or incorrect', () => {
-      expect(evaluateCanDelete('secret123', 'delete my account', false)).toBe(false);
-      expect(evaluateCanDelete('secret123', 'DELETE', false)).toBe(false);
-      expect(evaluateCanDelete('secret123', '', false)).toBe(false);
+      expect(evaluateCanDelete('DELET', false)).toBe(false);
+      expect(evaluateCanDelete('DELETE MY ACCOUNT', false)).toBe(false);
+      expect(evaluateCanDelete('', false)).toBe(false);
     });
 
     it('disables deletion while deletion request is actively in-flight', () => {
-      expect(evaluateCanDelete('secret123', 'DELETE MY ACCOUNT', true)).toBe(false);
+      expect(evaluateCanDelete('DELETE', true)).toBe(false);
     });
 
-    it('enables deletion button only when both password and exact uppercase phrase match', () => {
-      expect(evaluateCanDelete('secret123', 'DELETE MY ACCOUNT', false)).toBe(true);
-      expect(evaluateCanDelete('  secret123  ', '  DELETE MY ACCOUNT  ', false)).toBe(true);
+    it('enables deletion button when confirmation phrase matches (case-insensitive in UI input, auto-capitalized)', () => {
+      expect(evaluateCanDelete('DELETE', false)).toBe(true);
+      expect(evaluateCanDelete('delete', false)).toBe(true);
+      expect(evaluateCanDelete('  delete  ', false)).toBe(true);
+      expect(evaluateCanDelete('  DELETE  ', false)).toBe(true);
     });
   });
 

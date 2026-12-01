@@ -4,9 +4,10 @@ import {
   FolderKanban,
   Clock,
   BarChart3,
-  Activity,
   Layers,
 } from 'lucide-react';
+import { DevPulseLogo } from '../common/DevPulseLogo';
+import { GitHubIcon } from '../common/GitHubIcon';
 import { cn } from '../../lib/utils';
 
 export function Sidebar() {
@@ -15,20 +16,15 @@ export function Sidebar() {
     { name: 'Projects', to: '/projects', icon: FolderKanban },
     { name: 'Work Sessions', to: '/worklogs', icon: Clock },
     { name: 'Analytics', to: '/analytics', icon: BarChart3 },
+    { name: 'GitHub', to: '/github', icon: GitHubIcon },
   ];
 
   return (
     <aside className="w-50 shrink-0 border-r border-zinc-800/80 bg-zinc-950/70 flex flex-col justify-between h-screen sticky top-0 backdrop-blur-md">
       <div className="p-4 space-y-6">
         {/* Brand */}
-        <div className="flex items-center gap-2.5 px-2 py-1">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400">
-            <Activity className="w-4 h-4 text-blue-500" />
-          </div>
-          <div>
-            <span className="text-sm font-bold tracking-tight text-white">DevPulse</span>
-            <span className="text-[10px] block text-zinc-500 font-mono">v0.1.0-alpha</span>
-          </div>
+        <div className="px-1 py-0.5">
+          <DevPulseLogo size="sm" variant="badge" showText subtitle="v0.1.0-alpha" />
         </div>
 
         {/* Navigation */}

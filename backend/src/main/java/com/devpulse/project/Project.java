@@ -32,6 +32,27 @@ public class Project extends BaseEntity {
     @Column(name = "status", nullable = false, length = 50)
     private ProjectStatus status = ProjectStatus.ACTIVE;
 
+    @Column(name = "github_repo_id")
+    private Long githubRepoId;
+
+    @Column(name = "github_node_id", length = 100)
+    private String githubNodeId;
+
+    @Column(name = "github_repo_owner", length = 100)
+    private String githubRepoOwner;
+
+    @Column(name = "github_repo_name", length = 200)
+    private String githubRepoName;
+
+    @Column(name = "github_repo_full_name", length = 300)
+    private String githubRepoFullName;
+
+    @Column(name = "github_default_branch", length = 150)
+    private String githubDefaultBranch;
+
+    @Column(name = "github_visibility", length = 30)
+    private String githubVisibility;
+
     public Project() {
     }
 
@@ -90,6 +111,72 @@ public class Project extends BaseEntity {
 
     public void setStatus(ProjectStatus status) {
         this.status = status;
+    }
+
+    public Long getGithubRepoId() {
+        return githubRepoId;
+    }
+
+    public void setGithubRepoId(Long githubRepoId) {
+        this.githubRepoId = githubRepoId;
+    }
+
+    public String getGithubNodeId() {
+        return githubNodeId;
+    }
+
+    public void setGithubNodeId(String githubNodeId) {
+        this.githubNodeId = githubNodeId;
+    }
+
+    public String getGithubRepoOwner() {
+        return githubRepoOwner;
+    }
+
+    public void setGithubRepoOwner(String githubRepoOwner) {
+        this.githubRepoOwner = githubRepoOwner;
+    }
+
+    public String getGithubRepoName() {
+        return githubRepoName;
+    }
+
+    public void setGithubRepoName(String githubRepoName) {
+        this.githubRepoName = githubRepoName;
+    }
+
+    public String getGithubRepoFullName() {
+        return githubRepoFullName;
+    }
+
+    public void setGithubRepoFullName(String githubRepoFullName) {
+        this.githubRepoFullName = githubRepoFullName;
+    }
+
+    public String getGithubDefaultBranch() {
+        return githubDefaultBranch;
+    }
+
+    public void setGithubDefaultBranch(String githubDefaultBranch) {
+        this.githubDefaultBranch = githubDefaultBranch;
+    }
+
+    public String getGithubVisibility() {
+        return githubVisibility;
+    }
+
+    public void setGithubVisibility(String githubVisibility) {
+        this.githubVisibility = githubVisibility;
+    }
+
+    public void clearGithubRepository() {
+        this.githubRepoId = null;
+        this.githubNodeId = null;
+        this.githubRepoOwner = null;
+        this.githubRepoName = null;
+        this.githubRepoFullName = null;
+        this.githubDefaultBranch = null;
+        this.githubVisibility = null;
     }
 }
 

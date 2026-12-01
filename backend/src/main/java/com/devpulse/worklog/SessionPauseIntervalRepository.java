@@ -17,7 +17,11 @@ public interface SessionPauseIntervalRepository extends JpaRepository<SessionPau
     List<SessionPauseInterval> findBySessionIdInOrderByPausedAtAsc(Collection<UUID> sessionIds);
     Optional<SessionPauseInterval> findFirstBySessionIdAndResumedAtIsNullOrderByPausedAtDesc(UUID sessionId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM SessionPauseInterval i WHERE i.sessionId IN :sessionIds")
     void deleteBySessionIdIn(@Param("sessionIds") Collection<UUID> sessionIds);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM SessionPauseInterval i WHERE i.sessionId IN (SELECT w.id FROM WorkSession w WHERE w.userId = :userId)")
+    void deleteByUserId(@Param("userId") UUID userId);
 }

@@ -95,6 +95,13 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   lastActivity?: string | null;
+  githubRepoId?: number | null;
+  githubNodeId?: string | null;
+  githubRepoOwner?: string | null;
+  githubRepoName?: string | null;
+  githubRepoFullName?: string | null;
+  githubDefaultBranch?: string | null;
+  githubVisibility?: string | null;
 }
 
 export interface CreateProjectPayload {
@@ -103,6 +110,7 @@ export interface CreateProjectPayload {
   repositoryUrl?: string;
   techStack?: string;
   status?: ProjectStatus;
+  githubRepoId?: number;
 }
 
 export interface UpdateProjectPayload {
@@ -111,6 +119,112 @@ export interface UpdateProjectPayload {
   repositoryUrl?: string;
   techStack?: string;
   status?: ProjectStatus;
+  githubRepoId?: number;
+  unlinkGithub?: boolean;
+}
+
+export interface GitHubConnectResponse {
+  authorizationUrl: string;
+  state: string;
+  sessionId: string;
+}
+
+export interface GitHubConnectionStatus {
+  connected: boolean;
+  configured: boolean;
+  status: 'CONNECTED' | 'REVOKED' | 'DISCONNECTED' | string;
+  githubUserId: number | null;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  profileUrl: string | null;
+  scope: string | null;
+  connectedAt: string | null;
+  publicReposCount: number;
+  privateReposCount: number;
+  totalReposCount: number;
+}
+
+export interface GitHubRepo {
+  id: number;
+  nodeId: string | null;
+  name: string;
+  fullName: string;
+  owner: string;
+  ownerAvatarUrl: string | null;
+  description: string | null;
+  isPrivate: boolean;
+  visibility: string;
+  language: string | null;
+  stargazersCount: number;
+  forksCount: number;
+  defaultBranch: string;
+  htmlUrl: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  alreadyLinkedToProject: boolean;
+  linkedProjectId: string | null;
+  linkedProjectName: string | null;
+}
+
+export interface GitHubRepositoriesPage {
+  repositories: GitHubRepo[];
+  languages: string[];
+  totalCount: number;
+  publicCount: number;
+  privateCount: number;
+  page: number;
+  size: number;
+  hasMore: boolean;
+}
+
+export interface GitHubReadme {
+  name: string;
+  path: string;
+  content: string;
+  htmlUrl: string | null;
+}
+
+export interface GitHubRepoDetails {
+  repository: GitHubRepo;
+  readme: GitHubReadme | null;
+}
+
+export interface GitHubBranch {
+  name: string;
+  isDefault: boolean;
+  isProtected: boolean;
+}
+
+export interface GitHubTreeItem {
+  name: string;
+  path: string;
+  type: 'dir' | 'file' | string;
+  size: number;
+  sha: string;
+  htmlUrl: string | null;
+  downloadUrl: string | null;
+}
+
+export interface GitHubContents {
+  path: string;
+  branch: string;
+  emptyRepository: boolean;
+  items: GitHubTreeItem[];
+}
+
+export interface GitHubFileContent {
+  name: string;
+  path: string;
+  branch: string;
+  size: number;
+  sha: string;
+  encoding: string;
+  content: string;
+  binary: boolean;
+  truncated: boolean;
+  htmlUrl: string | null;
+  downloadUrl: string | null;
 }
 
 export interface PageResponse<T> {

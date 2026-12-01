@@ -43,6 +43,30 @@ class UserIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private com.devpulse.project.ProjectRepository projectRepository;
+
+    @Autowired
+    private com.devpulse.task.TaskRepository taskRepository;
+
+    @Autowired
+    private com.devpulse.worklog.WorkSessionRepository workSessionRepository;
+
+    @Autowired
+    private com.devpulse.worklog.SessionPauseIntervalRepository sessionPauseIntervalRepository;
+
+    @Autowired
+    private com.devpulse.worklog.DailyNoteRepository dailyNoteRepository;
+
+    @Autowired
+    private com.devpulse.worklog.AttachmentMetadataRepository attachmentMetadataRepository;
+
+    @Autowired
+    private com.devpulse.auth.oauth.OAuthSessionRepository oAuthSessionRepository;
+
+    @Autowired
+    private com.devpulse.auth.oauth.UserAuthIdentityRepository identityRepository;
+
     @BeforeEach
     void setUp() {
         userRepository.deleteAll();
@@ -207,7 +231,25 @@ class UserIntegrationTest {
         User user = userRepository.findByEmail("delete-me@devpulse.io").orElseThrow();
 
         com.devpulse.user.dto.DeleteAccountRequest req = new com.devpulse.user.dto.DeleteAccountRequest(
-                "StrongPass123!",
+                "DELETE"
+        );
+
+        mockMvc.perform(delete("/api/v1/users/account")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+
+        org.junit.jupiter.api.Assertions.assertTrue(userRepository.findById(user.getId()).isEmpty());
+    }
+
+    @Test
+    void testDeleteAccount_LegacyPhraseAlsoSucceedsWithoutPassword() throws Exception {
+        String token = registerAndGetToken("legacy-del@devpulse.io", "Legacy Del");
+        User user = userRepository.findByEmail("legacy-del@devpulse.io").orElseThrow();
+
+        com.devpulse.user.dto.DeleteAccountRequest req = new com.devpulse.user.dto.DeleteAccountRequest(
                 "DELETE MY ACCOUNT"
         );
 
@@ -222,20 +264,110 @@ class UserIntegrationTest {
     }
 
     @Test
-    void testDeleteAccount_WrongPasswordFails() throws Exception {
-        String token = registerAndGetToken("wrong-pass@devpulse.io", "Wrong Pass");
+    void testDeleteAccount_DeletesUserAndAllRelatedRecords() throws Exception {
+        String token = registerAndGetToken("full-records@devpulse.io", "Full Records User");
+        User user = userRepository.findByEmail("full-records@devpulse.io").orElseThrow();
+        java.util.UUID userId = user.getId();
+
+        // 1. Create a project
+        com.devpulse.project.Project project = projectRepository.save(new com.devpulse.project.Project(
+                userId, "My Project", "Desc", "https://github.com/foo", "Java", com.devpulse.project.ProjectStatus.ACTIVE
+        ));
+
+        // 2. Create a task
+        com.devpulse.task.Task task = taskRepository.save(new com.devpulse.task.Task(
+                userId, project.getId(), "Task 1", "Desc",
+                com.devpulse.task.TaskStatus.IN_PROGRESS, com.devpulse.task.TaskPriority.HIGH, java.time.Instant.now()
+        ));
+
+        // 3. Create a work session
+        com.devpulse.worklog.WorkSession session = workSessionRepository.save(new com.devpulse.worklog.WorkSession(
+                userId, project.getId(), task.getId(), "Session 1", "Notes", java.time.Instant.now()
+        ));
+
+        // 4. Create pause interval
+        com.devpulse.worklog.SessionPauseInterval interval = new com.devpulse.worklog.SessionPauseInterval(
+                session.getId(), java.time.Instant.now()
+        );
+        interval.setResumedAt(java.time.Instant.now().plusSeconds(60));
+        sessionPauseIntervalRepository.save(interval);
+
+        // 5. Create daily note
+        dailyNoteRepository.save(new com.devpulse.worklog.DailyNote(
+                userId, project.getId(), java.time.LocalDate.now(), "Daily note content"
+        ));
+
+        // 6. Create attachment metadata
+        attachmentMetadataRepository.save(new com.devpulse.worklog.AttachmentMetadata(
+                userId, project.getId(), "doc.pdf", "application/pdf", "keys/doc.pdf", 1024L
+        ));
+
+        // 7. Create OAuth session
+        com.devpulse.auth.oauth.OAuthSession oauthSession = new com.devpulse.auth.oauth.OAuthSession(
+                "state-12345", "WEB", "LOGIN", "code-chall", "code-verif", userId, java.time.Instant.now().plusSeconds(300)
+        );
+        oAuthSessionRepository.save(oauthSession);
+
+        // 8. Create OAuth identity
+        identityRepository.save(new com.devpulse.auth.oauth.UserAuthIdentity(
+                user, "google", "sub-12345", "google@devpulse.io", true
+        ));
 
         com.devpulse.user.dto.DeleteAccountRequest req = new com.devpulse.user.dto.DeleteAccountRequest(
-                "IncorrectPassword!",
-                "DELETE MY ACCOUNT"
+                "DELETE"
         );
 
         mockMvc.perform(delete("/api/v1/users/account")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success", is(false)));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+
+        // Verify User is gone
+        org.junit.jupiter.api.Assertions.assertTrue(userRepository.findById(userId).isEmpty(), "User must be deleted");
+
+        // Verify all related records are gone
+        org.junit.jupiter.api.Assertions.assertTrue(projectRepository.findByUserIdOrderByUpdatedAtDesc(userId).isEmpty(), "Projects must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(taskRepository.findByUserId(userId).isEmpty(), "Tasks must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(workSessionRepository.findTop10ByUserIdOrderByStartedAtDesc(userId).isEmpty(), "Sessions must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(sessionPauseIntervalRepository.findBySessionIdOrderByPausedAtAsc(session.getId()).isEmpty(), "Pause intervals must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(dailyNoteRepository.findByUserIdOrderByNoteDateDesc(userId).isEmpty(), "Daily notes must be deleted");
+        org.junit.jupiter.api.Assertions.assertEquals(0L, attachmentMetadataRepository.countByUserId(userId), "Attachments must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(identityRepository.findByUserIdAndProvider(userId, "google").isEmpty(), "Identities must be deleted");
+        org.junit.jupiter.api.Assertions.assertTrue(oAuthSessionRepository.findByState("state-12345").isEmpty(), "OAuth session must be deleted");
+    }
+
+    @Test
+    void testDeleteAccount_QueryParamWithoutBodySucceeds() throws Exception {
+        String token = registerAndGetToken("query-param-del@devpulse.io", "Query Param User");
+        User user = userRepository.findByEmail("query-param-del@devpulse.io").orElseThrow();
+
+        mockMvc.perform(delete("/api/v1/users/account?confirmation=DELETE")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+
+        org.junit.jupiter.api.Assertions.assertTrue(userRepository.findById(user.getId()).isEmpty());
+    }
+
+    @Test
+    void testDeleteAccount_PostEndpointSucceeds() throws Exception {
+        String token = registerAndGetToken("post-del@devpulse.io", "Post Endpoint User");
+        User user = userRepository.findByEmail("post-del@devpulse.io").orElseThrow();
+
+        com.devpulse.user.dto.DeleteAccountRequest req = new com.devpulse.user.dto.DeleteAccountRequest(
+                "DELETE"
+        );
+
+        mockMvc.perform(post("/api/v1/users/account/delete")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+
+        org.junit.jupiter.api.Assertions.assertTrue(userRepository.findById(user.getId()).isEmpty());
     }
 
     @Test
@@ -243,8 +375,7 @@ class UserIntegrationTest {
         String token = registerAndGetToken("wrong-confirm@devpulse.io", "Wrong Confirm");
 
         com.devpulse.user.dto.DeleteAccountRequest req = new com.devpulse.user.dto.DeleteAccountRequest(
-                "StrongPass123!",
-                "delete"
+                "NOT_DELETE"
         );
 
         mockMvc.perform(delete("/api/v1/users/account")
