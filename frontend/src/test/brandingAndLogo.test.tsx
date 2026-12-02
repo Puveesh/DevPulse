@@ -105,8 +105,8 @@ describe('DevPulse Branding, Logo & Metadata Suite', () => {
       expect(htmlContent).toContain('property="og:site_name" content="DevPulse"');
       expect(htmlContent).toContain('property="og:title" content="DevPulse — Developer Work Log &amp; Analytics"');
       expect(htmlContent).toContain('property="og:image" content="https://devpulselite.vercel.app/og-image.png"');
-      expect(htmlContent).toContain('property="og:image:width" content="1200"');
-      expect(htmlContent).toContain('property="og:image:height" content="630"');
+      expect(htmlContent).toContain('property="og:image:width" content="512"');
+      expect(htmlContent).toContain('property="og:image:height" content="512"');
       expect(htmlContent).toContain('name="twitter:image" content="https://devpulselite.vercel.app/og-image.png"');
       expect(htmlContent).toContain('name="theme-color" content="#090a0f"');
       expect(htmlContent).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
