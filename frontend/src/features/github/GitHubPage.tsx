@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FolderGit2,
   GitBranch,
+  GitCommitHorizontal,
   GitFork,
   Globe,
   Lock,
@@ -577,22 +578,36 @@ export function GitHubPage() {
                                 </span>
                               </div>
 
-                              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                                 <span>
                                   {repo.updatedAt ? `Updated ${formatDate(repo.updatedAt)}` : ''}
                                 </span>
-                                {repoHref && (
-                                  <a
-                                    href={repoHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                                <div className="flex items-center gap-3">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate(`/github/${repo.id}?tab=tracking`);
+                                    }}
+                                    className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer"
+                                    title="View Commit & Pull Request Tracking"
                                   >
-                                    <span>GitHub</span>
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
+                                    <GitCommitHorizontal className="w-3 h-3" />
+                                    <span>Commit &amp; Pull Request Tracking</span>
+                                  </button>
+                                  {repoHref && (
+                                    <a
+                                      href={repoHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                                    >
+                                      <span>GitHub</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </CardContent>

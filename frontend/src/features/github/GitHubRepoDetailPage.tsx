@@ -1,13 +1,15 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { GitHubRepoExplorer } from './GitHubRepoExplorer';
 
 export function GitHubRepoDetailPage() {
   const { repositoryId } = useParams<{ repositoryId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const numericRepoId = repositoryId ? Number(repositoryId) : NaN;
+  const initialView = searchParams.get('tab') === 'tracking' ? 'tracking' : 'files';
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -31,6 +33,8 @@ export function GitHubRepoDetailPage() {
           repositoryId={numericRepoId}
           returnTo="/github"
           showOverviewHeader
+          showTrackingTab
+          initialView={initialView}
         />
       )}
     </div>

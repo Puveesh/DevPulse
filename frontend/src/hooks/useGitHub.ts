@@ -4,10 +4,12 @@ import apiClient, { extractErrorMessage } from '../lib/api';
 import type {
   ApiResponse,
   GitHubBranch,
+  GitHubCommitsResponse,
   GitHubConnectResponse,
   GitHubConnectionStatus,
   GitHubContents,
   GitHubFileContent,
+  GitHubPullRequestsResponse,
   GitHubRepoDetails,
   GitHubRepositoriesPage,
 } from '../types';
@@ -193,6 +195,54 @@ export function useGitHubFile(
       return res.data.data;
     },
     enabled: Boolean(repositoryId) && Boolean(path),
+    retry: false,
+  });
+}
+
+export function useGitHubCommits(
+  repositoryId: number | string | null | undefined,
+  branch?: string,
+  page = 1,
+  perPage = 20,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: ['github', 'commits', repositoryId, branch || 'default', page, perPage],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (branch) params.set('branch', branch);
+      params.set('page', String(page));
+      params.set('perPage', String(perPage));
+      const res = await apiClient.get<ApiResponse<GitHubCommitsResponse>>(
+        `/github/repositories/${repositoryId}/commits?${params.toString()}`
+      );
+      return res.data.data;
+    },
+    enabled: enabled && Boolean(repositoryId),
+    retry: false,
+  });
+}
+
+export function useGitHubPullRequests(
+  repositoryId: number | string | null | undefined,
+  state: 'all' | 'open' | 'closed' = 'all',
+  page = 1,
+  perPage = 20,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: ['github', 'pulls', repositoryId, state, page, perPage],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      params.set('state', state);
+      params.set('page', String(page));
+      params.set('perPage', String(perPage));
+      const res = await apiClient.get<ApiResponse<GitHubPullRequestsResponse>>(
+        `/github/repositories/${repositoryId}/pulls?${params.toString()}`
+      );
+      return res.data.data;
+    },
+    enabled: enabled && Boolean(repositoryId),
     retry: false,
   });
 }

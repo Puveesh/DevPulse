@@ -15,6 +15,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Alert } from '../../components/ui/Alert';
 import { GitHubIcon } from '../../components/common/GitHubIcon';
 import { GitHubRepoExplorer } from '../github/GitHubRepoExplorer';
+import { GitHubCommitPrTracker } from '../github/GitHubCommitPrTracker';
 import { GitHubRepoSelector } from '../github/GitHubRepoSelector';
 import { initiateGitHubConnect, useGitHubConnection } from '../../hooks/useGitHub';
 import { useUpdateProject } from '../../hooks/useProjects';
@@ -23,9 +24,13 @@ import type { GitHubRepo, Project } from '../../types';
 
 interface ProjectGitHubTabProps {
   project: Project;
+  mode?: 'explorer' | 'tracking';
 }
 
-export const ProjectGitHubTab: React.FC<ProjectGitHubTabProps> = ({ project }) => {
+export const ProjectGitHubTab: React.FC<ProjectGitHubTabProps> = ({
+  project,
+  mode = 'explorer',
+}) => {
   const { data: githubConn, isLoading: isConnLoading } = useGitHubConnection();
   const updateProjectMutation = useUpdateProject();
 
@@ -243,11 +248,20 @@ export const ProjectGitHubTab: React.FC<ProjectGitHubTabProps> = ({ project }) =
             </div>
           ) : (
             project.githubRepoId && (
-              <GitHubRepoExplorer
-                repositoryId={project.githubRepoId}
-                returnTo="/projects"
-                showOverviewHeader
-              />
+              mode === 'tracking' ? (
+                <GitHubCommitPrTracker
+                  repositoryId={project.githubRepoId}
+                  defaultBranch={project.githubDefaultBranch || undefined}
+                  returnTo="/projects"
+                />
+              ) : (
+                <GitHubRepoExplorer
+                  repositoryId={project.githubRepoId}
+                  returnTo="/projects"
+                  showOverviewHeader
+                  showTrackingTab={false}
+                />
+              )
             )
           )}
         </>

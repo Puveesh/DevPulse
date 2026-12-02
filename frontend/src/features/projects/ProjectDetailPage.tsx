@@ -24,6 +24,7 @@ import {
   CheckSquare,
   Clock,
   FileText,
+  GitCommitHorizontal,
   Paperclip,
   Plus,
   Pause,
@@ -81,20 +82,20 @@ export function ProjectDetailPage() {
   const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
   const [taskSuccessMsg, setTaskSuccessMsg] = useState<string | null>(null);
 
-  const tabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments' | null;
-  const validTabs: ('tasks' | 'sessions' | 'notes' | 'github' | 'attachments')[] = ['tasks', 'sessions', 'notes', 'github', 'attachments'];
+  const tabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'tracking' | 'attachments' | null;
+  const validTabs: ('tasks' | 'sessions' | 'notes' | 'github' | 'tracking' | 'attachments')[] = ['tasks', 'sessions', 'notes', 'github', 'tracking', 'attachments'];
   const initialTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'tasks';
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'sessions' | 'notes' | 'github' | 'attachments'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'tasks' | 'sessions' | 'notes' | 'github' | 'tracking' | 'attachments'>(initialTab);
 
   useEffect(() => {
-    const currentTabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments' | null;
+    const currentTabParam = searchParams.get('tab') as 'tasks' | 'sessions' | 'notes' | 'github' | 'tracking' | 'attachments' | null;
     if (currentTabParam && validTabs.includes(currentTabParam) && currentTabParam !== activeTab) {
       setActiveTab(currentTabParam);
     }
   }, [searchParams]);
 
-  const handleTabChange = (newTab: 'tasks' | 'sessions' | 'notes' | 'github' | 'attachments') => {
+  const handleTabChange = (newTab: 'tasks' | 'sessions' | 'notes' | 'github' | 'tracking' | 'attachments') => {
     setActiveTab(newTab);
     setSearchParams(
       (prev) => {
@@ -417,6 +418,19 @@ export function ProjectDetailPage() {
               <span className="ml-1 w-1.5 h-1.5 rounded-full bg-emerald-400" title="Linked to GitHub" />
             )}
           </button>
+          {Boolean(project.githubRepoId) && (
+            <button
+              onClick={() => handleTabChange('tracking')}
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+                activeTab === 'tracking'
+                  ? 'border-blue-500 text-blue-400'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <GitCommitHorizontal className="w-3.5 h-3.5" />
+              <span>Commit &amp; Pull Request Tracking</span>
+            </button>
+          )}
           {/* <button
             onClick={() => handleTabChange('attachments')}
             className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
@@ -687,6 +701,10 @@ export function ProjectDetailPage() {
 
         {activeTab === 'github' && (
           <ProjectGitHubTab project={project} />
+        )}
+
+        {activeTab === 'tracking' && Boolean(project.githubRepoId) && (
+          <ProjectGitHubTab project={project} mode="tracking" />
         )}
 
         {activeTab === 'attachments' && (

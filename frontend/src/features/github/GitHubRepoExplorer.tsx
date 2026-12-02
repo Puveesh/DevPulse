@@ -7,6 +7,7 @@ import {
   File as FileIcon,
   Folder,
   GitBranch,
+  GitCommitHorizontal,
   GitFork,
   Globe,
   Lock,
@@ -31,12 +32,15 @@ import { formatDate } from '../../lib/utils';
 import { extractErrorMessage } from '../../lib/api';
 import { toSafeExternalHref } from '../../lib/url';
 import { formatFileSize, ReadmePreview, SyntaxCodeViewer } from './SyntaxCodeViewer';
+import { GitHubCommitPrTracker } from './GitHubCommitPrTracker';
 import { GitHubIcon } from '../../components/common/GitHubIcon';
 
 interface GitHubRepoExplorerProps {
   repositoryId: number;
   returnTo?: string;
   showOverviewHeader?: boolean;
+  showTrackingTab?: boolean;
+  initialView?: 'files' | 'tracking';
   onRefreshExtra?: () => void;
 }
 
@@ -44,11 +48,18 @@ export const GitHubRepoExplorer: React.FC<GitHubRepoExplorerProps> = ({
   repositoryId,
   returnTo = '/github',
   showOverviewHeader = true,
+  showTrackingTab = true,
+  initialView = 'files',
   onRefreshExtra,
 }) => {
+  const [activeView, setActiveView] = useState<'files' | 'tracking'>(initialView);
   const [selectedBranch, setSelectedBranch] = useState<string | undefined>(undefined);
   const [currentPath, setCurrentPath] = useState<string>('');
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveView(initialView);
+  }, [initialView]);
 
   // Reset navigation when repository changes
   useEffect(() => {
@@ -293,7 +304,45 @@ export const GitHubRepoExplorer: React.FC<GitHubRepoExplorerProps> = ({
         </div>
       )}
 
-      {/* Explorer Navigation Toolbar: Branch Selector + Breadcrumbs + Open on GitHub */}
+      {/* Section Switcher: Files & Code vs Commit & Pull Request Tracking */}
+      {showTrackingTab && (
+        <div className="flex items-center gap-2 border-b border-zinc-800">
+          <button
+            type="button"
+            onClick={() => setActiveView('files')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+              activeView === 'files'
+                ? 'border-blue-500 text-blue-400'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Folder className="w-3.5 h-3.5" />
+            <span>Files &amp; Code</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView('tracking')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+              activeView === 'tracking'
+                ? 'border-blue-500 text-blue-400'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <GitCommitHorizontal className="w-3.5 h-3.5" />
+            <span>Commit &amp; Pull Request Tracking</span>
+          </button>
+        </div>
+      )}
+
+      {showTrackingTab && activeView === 'tracking' ? (
+        <GitHubCommitPrTracker
+          repositoryId={repositoryId}
+          defaultBranch={repo.defaultBranch}
+          returnTo={returnTo}
+        />
+      ) : (
+        <>
+          {/* Explorer Navigation Toolbar: Branch Selector + Breadcrumbs + Open on GitHub */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           {/* Branch Selector */}
@@ -493,6 +542,8 @@ export const GitHubRepoExplorer: React.FC<GitHubRepoExplorerProps> = ({
           content={details.readme.content}
           htmlUrl={details.readme.htmlUrl}
         />
+      )}
+        </>
       )}
     </div>
   );

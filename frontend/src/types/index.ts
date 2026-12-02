@@ -227,6 +227,53 @@ export interface GitHubFileContent {
   downloadUrl: string | null;
 }
 
+export interface GitHubCommit {
+  sha: string;
+  shortSha: string;
+  title: string;
+  message: string;
+  authorName: string;
+  authorLogin: string | null;
+  authorAvatarUrl: string | null;
+  committedAt: string | null;
+  htmlUrl: string | null;
+}
+
+export interface GitHubCommitsResponse {
+  branch: string;
+  emptyRepository: boolean;
+  page: number;
+  perPage: number;
+  hasMore: boolean;
+  commits: GitHubCommit[];
+}
+
+export interface GitHubPullRequest {
+  id: number;
+  number: number;
+  title: string;
+  state: 'open' | 'closed' | string;
+  merged: boolean;
+  draft: boolean;
+  authorLogin: string | null;
+  authorAvatarUrl: string | null;
+  headRef: string | null;
+  baseRef: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  mergedAt: string | null;
+  htmlUrl: string | null;
+  labels: string[];
+}
+
+export interface GitHubPullRequestsResponse {
+  state: 'all' | 'open' | 'closed' | string;
+  page: number;
+  perPage: number;
+  hasMore: boolean;
+  pullRequests: GitHubPullRequest[];
+}
+
 export interface PageResponse<T> {
   content: T[];
   page: {
