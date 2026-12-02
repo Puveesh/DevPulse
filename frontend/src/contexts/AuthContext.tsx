@@ -214,7 +214,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           confirmation: confirmationValue,
         },
         params: { confirmation: confirmationValue },
-        headers: { 'X-Confirmation': confirmationValue },
       });
 
       // ONLY clear credentials and user state after verified server deletion

@@ -3,8 +3,10 @@ package com.devpulse.github;
 import com.devpulse.common.BadRequestException;
 import com.devpulse.github.GitHubApiClient.GitHubApiRepo;
 import com.devpulse.github.dto.GitHubBranchDto;
+import com.devpulse.github.dto.GitHubCommitsResponse;
 import com.devpulse.github.dto.GitHubContentsResponse;
 import com.devpulse.github.dto.GitHubFileResponse;
+import com.devpulse.github.dto.GitHubPullRequestsResponse;
 import com.devpulse.github.dto.GitHubReadmeDto;
 import com.devpulse.github.dto.GitHubRepoDetailResponse;
 import com.devpulse.github.dto.GitHubRepoDto;
@@ -227,6 +229,31 @@ public class GitHubRepositoryService {
                 targetBranch = repo.defaultBranch();
             }
             return gitHubApiClient.fetchFile(accessToken, repositoryId, path, targetBranch);
+        } catch (GitHubTokenRevokedException ex) {
+            markConnectionRevoked(userId);
+            throw ex;
+        }
+    }
+
+    public GitHubCommitsResponse getCommits(UUID userId, long repositoryId, String branch, int page, int perPage) {
+        String accessToken = requireActiveAccessToken(userId);
+        try {
+            String targetBranch = branch;
+            if (targetBranch == null || targetBranch.isBlank()) {
+                GitHubApiRepo repo = gitHubApiClient.fetchRepositoryById(accessToken, repositoryId);
+                targetBranch = repo.defaultBranch();
+            }
+            return gitHubApiClient.fetchCommits(accessToken, repositoryId, targetBranch, page, perPage);
+        } catch (GitHubTokenRevokedException ex) {
+            markConnectionRevoked(userId);
+            throw ex;
+        }
+    }
+
+    public GitHubPullRequestsResponse getPullRequests(UUID userId, long repositoryId, String state, int page, int perPage) {
+        String accessToken = requireActiveAccessToken(userId);
+        try {
+            return gitHubApiClient.fetchPullRequests(accessToken, repositoryId, state, page, perPage);
         } catch (GitHubTokenRevokedException ex) {
             markConnectionRevoked(userId);
             throw ex;

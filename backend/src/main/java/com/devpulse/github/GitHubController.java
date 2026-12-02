@@ -2,10 +2,12 @@ package com.devpulse.github;
 
 import com.devpulse.common.ApiResponse;
 import com.devpulse.github.dto.GitHubBranchDto;
+import com.devpulse.github.dto.GitHubCommitsResponse;
 import com.devpulse.github.dto.GitHubConnectResponse;
 import com.devpulse.github.dto.GitHubConnectionResponse;
 import com.devpulse.github.dto.GitHubContentsResponse;
 import com.devpulse.github.dto.GitHubFileResponse;
+import com.devpulse.github.dto.GitHubPullRequestsResponse;
 import com.devpulse.github.dto.GitHubRepoDetailResponse;
 import com.devpulse.github.dto.GitHubRepositoriesPageResponse;
 import com.devpulse.security.UserPrincipal;
@@ -133,5 +135,29 @@ public class GitHubController {
             @RequestParam(required = false) String branch) {
         GitHubFileResponse file = gitHubRepositoryService.getFileContent(principal.getId(), repositoryId, path, branch);
         return ResponseEntity.ok(ApiResponse.success("Repository file retrieved", file));
+    }
+
+    @GetMapping("/repositories/{repositoryId}/commits")
+    @Operation(summary = "Get repository commit history", description = "Fetches paginated commit history for a repository branch")
+    public ResponseEntity<ApiResponse<GitHubCommitsResponse>> getCommits(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long repositoryId,
+            @RequestParam(required = false) String branch,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int perPage) {
+        GitHubCommitsResponse commits = gitHubRepositoryService.getCommits(principal.getId(), repositoryId, branch, page, perPage);
+        return ResponseEntity.ok(ApiResponse.success("Repository commits retrieved", commits));
+    }
+
+    @GetMapping("/repositories/{repositoryId}/pulls")
+    @Operation(summary = "Get repository pull request history", description = "Fetches paginated pull request history for a repository")
+    public ResponseEntity<ApiResponse<GitHubPullRequestsResponse>> getPullRequests(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long repositoryId,
+            @RequestParam(defaultValue = "all") String state,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int perPage) {
+        GitHubPullRequestsResponse pulls = gitHubRepositoryService.getPullRequests(principal.getId(), repositoryId, state, page, perPage);
+        return ResponseEntity.ok(ApiResponse.success("Repository pull requests retrieved", pulls));
     }
 }

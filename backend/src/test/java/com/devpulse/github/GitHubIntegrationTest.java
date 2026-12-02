@@ -7,8 +7,12 @@ import com.devpulse.github.GitHubApiClient.GitHubApiRepo;
 import com.devpulse.github.GitHubApiClient.GitHubUserProfile;
 import com.devpulse.github.GitHubApiClient.OAuthTokenResult;
 import com.devpulse.github.dto.GitHubBranchDto;
+import com.devpulse.github.dto.GitHubCommitDto;
+import com.devpulse.github.dto.GitHubCommitsResponse;
 import com.devpulse.github.dto.GitHubContentsResponse;
 import com.devpulse.github.dto.GitHubFileResponse;
+import com.devpulse.github.dto.GitHubPullRequestDto;
+import com.devpulse.github.dto.GitHubPullRequestsResponse;
 import com.devpulse.github.dto.GitHubReadmeDto;
 import com.devpulse.github.dto.GitHubTreeItemDto;
 import com.devpulse.project.Project;
@@ -344,6 +348,68 @@ class GitHubIntegrationTest {
                         .header("Authorization", "Bearer " + userAToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content", is("export function App() {}")));
+
+        // Commits history
+        when(gitHubApiClient.fetchCommits(FAKE_GH_TOKEN, 1001L, "develop", 1, 20))
+                .thenReturn(new GitHubCommitsResponse(
+                        "develop",
+                        false,
+                        1,
+                        20,
+                        false,
+                        List.of(new GitHubCommitDto(
+                                "abcdef1234567890",
+                                "abcdef1",
+                                "feat: add github tracking",
+                                "feat: add github tracking",
+                                "Octo Dev",
+                                "octodev",
+                                "https://avatars.githubusercontent.com/u/1",
+                                "2026-12-01T10:00:00Z",
+                                "https://github.com/octodev/devpulse-web/commit/abcdef1234567890"
+                        ))
+                ));
+
+        mockMvc.perform(get("/api/v1/github/repositories/1001/commits")
+                        .param("branch", "develop")
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.commits", hasSize(1)))
+                .andExpect(jsonPath("$.data.commits[0].shortSha", is("abcdef1")));
+
+        // Pull requests history
+        when(gitHubApiClient.fetchPullRequests(FAKE_GH_TOKEN, 1001L, "all", 1, 20))
+                .thenReturn(new GitHubPullRequestsResponse(
+                        "all",
+                        1,
+                        20,
+                        false,
+                        List.of(new GitHubPullRequestDto(
+                                5001L,
+                                14,
+                                "Add GitHub integration",
+                                "closed",
+                                true,
+                                false,
+                                "octodev",
+                                "https://avatars.githubusercontent.com/u/1",
+                                "feature/github",
+                                "main",
+                                "2026-11-30T10:00:00Z",
+                                "2026-12-01T11:00:00Z",
+                                "2026-12-01T11:00:00Z",
+                                "https://github.com/octodev/devpulse-web/pull/14",
+                                List.of("enhancement")
+                        ))
+                ));
+
+        mockMvc.perform(get("/api/v1/github/repositories/1001/pulls")
+                        .param("state", "all")
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pullRequests", hasSize(1)))
+                .andExpect(jsonPath("$.data.pullRequests[0].number", is(14)))
+                .andExpect(jsonPath("$.data.pullRequests[0].merged", is(true)));
     }
 
     @Test

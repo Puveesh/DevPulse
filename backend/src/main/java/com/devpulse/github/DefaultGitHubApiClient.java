@@ -3,8 +3,12 @@ package com.devpulse.github;
 import com.devpulse.common.BadRequestException;
 import com.devpulse.common.ResourceNotFoundException;
 import com.devpulse.github.dto.GitHubBranchDto;
+import com.devpulse.github.dto.GitHubCommitDto;
+import com.devpulse.github.dto.GitHubCommitsResponse;
 import com.devpulse.github.dto.GitHubContentsResponse;
 import com.devpulse.github.dto.GitHubFileResponse;
+import com.devpulse.github.dto.GitHubPullRequestDto;
+import com.devpulse.github.dto.GitHubPullRequestsResponse;
 import com.devpulse.github.dto.GitHubReadmeDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -365,6 +369,151 @@ public class DefaultGitHubApiClient implements GitHubApiClient {
             );
         } catch (ResourceNotFoundException e) {
             return null;
+        }
+    }
+
+    @Override
+    public GitHubCommitsResponse fetchCommits(String accessToken, long repositoryId, String branch, int page, int perPage) {
+        int safePage = Math.max(1, page);
+        int safePerPage = Math.min(Math.max(1, perPage), 50);
+
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(
+                        GITHUB_API_BASE + "/repositories/" + repositoryId + "/commits")
+                .queryParam("per_page", safePerPage)
+                .queryParam("page", safePage);
+        if (branch != null && !branch.isBlank()) {
+            builder.queryParam("sha", branch.trim());
+        }
+        String uri = builder.build().toUriString();
+
+        try {
+            ResponseEntity<String> response = restClient.get()
+                    .uri(uri)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .header(HttpHeaders.ACCEPT, "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", API_VERSION)
+                    .header(HttpHeaders.USER_AGENT, "DevPulse-App")
+                    .retrieve()
+                    .toEntity(String.class);
+
+            JsonNode arrayNode = objectMapper.readTree(response.getBody());
+            List<GitHubCommitDto> commits = new ArrayList<>();
+            if (arrayNode.isArray()) {
+                for (JsonNode node : arrayNode) {
+                    String sha = node.path("sha").asText("");
+                    String shortSha = sha.length() >= 7 ? sha.substring(0, 7) : sha;
+                    JsonNode commitNode = node.path("commit");
+                    String fullMessage = commitNode.path("message").asText("");
+                    int newlineIdx = fullMessage.indexOf('\n');
+                    String title = newlineIdx > 0 ? fullMessage.substring(0, newlineIdx).trim() : fullMessage.trim();
+
+                    JsonNode commitAuthorNode = commitNode.path("author");
+                    JsonNode ghAuthorNode = node.path("author");
+                    String authorName = textOrNull(commitAuthorNode, "name");
+                    String authorLogin = ghAuthorNode.isObject() ? textOrNull(ghAuthorNode, "login") : null;
+                    String authorAvatarUrl = ghAuthorNode.isObject() ? textOrNull(ghAuthorNode, "avatar_url") : null;
+                    String committedAt = textOrNull(commitAuthorNode, "date");
+                    String htmlUrl = textOrNull(node, "html_url");
+
+                    commits.add(new GitHubCommitDto(
+                            sha,
+                            shortSha,
+                            title,
+                            fullMessage,
+                            authorName != null ? authorName : (authorLogin != null ? authorLogin : "Unknown"),
+                            authorLogin,
+                            authorAvatarUrl,
+                            committedAt,
+                            htmlUrl
+                    ));
+                }
+            }
+
+            String linkHeader = response.getHeaders().getFirst("Link");
+            boolean hasMore = (linkHeader != null && linkHeader.contains("rel=\"next\"")) || commits.size() >= safePerPage;
+            return new GitHubCommitsResponse(branch, false, safePage, safePerPage, hasMore, commits);
+        } catch (HttpClientErrorException ex) {
+            if (ex.getStatusCode().value() == 409) {
+                // GitHub returns 409 Conflict when the repository has no commits yet
+                return new GitHubCommitsResponse(branch, true, safePage, safePerPage, false, List.of());
+            }
+            handleClientError(ex, "Repository commits");
+            throw ex;
+        } catch (RestClientResponseException ex) {
+            log.warn("GitHub API error for Repository commits: status={}", ex.getStatusCode().value());
+            throw new BadRequestException("GitHub API returned an error while fetching Repository commits.");
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to parse Repository commits response from GitHub.");
+        }
+    }
+
+    @Override
+    public GitHubPullRequestsResponse fetchPullRequests(String accessToken, long repositoryId, String state, int page, int perPage) {
+        int safePage = Math.max(1, page);
+        int safePerPage = Math.min(Math.max(1, perPage), 50);
+        String normalizedState = (state != null && (state.equalsIgnoreCase("open") || state.equalsIgnoreCase("closed")))
+                ? state.toLowerCase()
+                : "all";
+
+        String uri = UriComponentsBuilder.fromHttpUrl(
+                        GITHUB_API_BASE + "/repositories/" + repositoryId + "/pulls")
+                .queryParam("state", normalizedState)
+                .queryParam("sort", "updated")
+                .queryParam("direction", "desc")
+                .queryParam("per_page", safePerPage)
+                .queryParam("page", safePage)
+                .build()
+                .toUriString();
+
+        ResponseEntity<String> response = executeGetEntity(accessToken, uri, "Repository pull requests");
+        try {
+            JsonNode arrayNode = objectMapper.readTree(response.getBody());
+            List<GitHubPullRequestDto> pullRequests = new ArrayList<>();
+
+            if (arrayNode.isArray()) {
+                for (JsonNode node : arrayNode) {
+                    String mergedAt = textOrNull(node, "merged_at");
+                    boolean merged = mergedAt != null;
+                    JsonNode userNode = node.path("user");
+                    JsonNode headNode = node.path("head");
+                    JsonNode baseNode = node.path("base");
+
+                    List<String> labels = new ArrayList<>();
+                    JsonNode labelsNode = node.path("labels");
+                    if (labelsNode.isArray()) {
+                        for (JsonNode label : labelsNode) {
+                            String labelName = textOrNull(label, "name");
+                            if (labelName != null) {
+                                labels.add(labelName);
+                            }
+                        }
+                    }
+
+                    pullRequests.add(new GitHubPullRequestDto(
+                            node.path("id").asLong(),
+                            node.path("number").asInt(),
+                            node.path("title").asText(""),
+                            node.path("state").asText("open"),
+                            merged,
+                            node.path("draft").asBoolean(false),
+                            userNode.isObject() ? textOrNull(userNode, "login") : null,
+                            userNode.isObject() ? textOrNull(userNode, "avatar_url") : null,
+                            headNode.isObject() ? textOrNull(headNode, "ref") : null,
+                            baseNode.isObject() ? textOrNull(baseNode, "ref") : null,
+                            textOrNull(node, "created_at"),
+                            textOrNull(node, "updated_at"),
+                            mergedAt,
+                            textOrNull(node, "html_url"),
+                            labels
+                    ));
+                }
+            }
+
+            String linkHeader = response.getHeaders().getFirst("Link");
+            boolean hasMore = (linkHeader != null && linkHeader.contains("rel=\"next\"")) || pullRequests.size() >= safePerPage;
+            return new GitHubPullRequestsResponse(normalizedState, safePage, safePerPage, hasMore, pullRequests);
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to parse Repository pull requests response from GitHub.");
         }
     }
 

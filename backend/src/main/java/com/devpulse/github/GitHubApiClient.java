@@ -1,8 +1,10 @@
 package com.devpulse.github;
 
 import com.devpulse.github.dto.GitHubBranchDto;
+import com.devpulse.github.dto.GitHubCommitsResponse;
 import com.devpulse.github.dto.GitHubContentsResponse;
 import com.devpulse.github.dto.GitHubFileResponse;
+import com.devpulse.github.dto.GitHubPullRequestsResponse;
 import com.devpulse.github.dto.GitHubReadmeDto;
 
 import java.util.List;
@@ -57,4 +59,8 @@ public interface GitHubApiClient {
     GitHubFileResponse fetchFile(String accessToken, long repositoryId, String path, String branch);
 
     GitHubReadmeDto fetchReadme(String accessToken, long repositoryId, String branch);
+
+    GitHubCommitsResponse fetchCommits(String accessToken, long repositoryId, String branch, int page, int perPage);
+
+    GitHubPullRequestsResponse fetchPullRequests(String accessToken, long repositoryId, String state, int page, int perPage);
 }
